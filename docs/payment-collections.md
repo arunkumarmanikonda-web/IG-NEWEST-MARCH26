@@ -36,3 +36,15 @@ Queued, accepted and delivered email states remain distinct. Delivery uses the e
 ## Database
 
 Migrations: `20261113091639_dashboard_payment_links`, `20261113093553_collection_delivery_filter`, `20261113094001_collection_context_fix`. New tables and bindings are additive; existing invoice and enquiry rows are preserved. Collection permissions require active staff, current policies, MFA and practice commerce scope. Credentials remain encrypted in the private schema.
+
+## Payment links by WhatsApp or SMS
+
+In the website's Collections register, open an active live request and select **Share by WhatsApp or SMS**. Staff enter the client's mobile number and permission reference, review the amount and recipient, then confirm. Message history separates provider acceptance from confirmed delivery. An uncertain send stays on hold for a provider receipt check.
+
+The owner configures **AiSensy · WhatsApp payment links** and **Fast2SMS · payment links** in super-user settings. Use the India Gully sender and its approved template. The defaults use three body variables in the order amount, collection reference and full checkout link. The order can be changed to match an approved template. Use a body-link template for this integration.
+
+Suggested WhatsApp utility template for approval: “Your India Gully payment request for {{1}}, reference {{2}}, is ready. Pay securely here: {{3}}. If you have already paid, please ignore this message.”
+
+Suggested DLT service template for approval: “Your India Gully payment request for {#var#}, reference {#var#}, is ready. Pay securely here: {#var#}. If already paid, please ignore.”
+
+For SMS, register the payment URL with the operator and use the approved sender, entity ID, template ID, exact template wording and the Fast2SMS Message ID. Store provider keys only in the super-user credential fields or the corresponding production secrets. Review-project and mobile checkout restrictions continue to apply.
