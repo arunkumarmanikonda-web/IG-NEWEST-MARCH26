@@ -8,12 +8,17 @@ import {dispatchEmailQueue} from '../../../../lib/delivery';
 import {validateCollectionInput,createCollectionLink,fetchCollectionLink,cancelCollectionLink,collectionSnapshot} from '../../../../lib/collection-links.mjs';
 import {mayRefund,reviewCollectionRefund,issueCollectionRefund} from '../../../../lib/collection-refunds.mjs';
 import {collectionCard} from '../../../../lib/collection-card.mjs';
+import {shareCollection} from '../../../../lib/share-collection';
 export const maxDuration=60;
 async function staff(){const ctx=await accountContext();if(!ctx.user||ctx.profile?.status!=='active'||ctx.profile.must_change_password||(!isStaff(ctx.profile) || !ctx.staffVerified))throw new HttpError('Staff sign-in required',403);return ctx;}
 async function rpc(client,p){const{data,error}=await client.rpc('ig_collection_manage',{p});if(error)throw new HttpError(error.message,error.code==='42501'?403:400);return data;}
 export async function GET(){try{const{client,profile}=await staff();const [context,items]=await Promise.all([rpc(client,{action:'context'}),rpc(client,{action:'list'})]);return privateJson({context:{...context,mayRefund:mayRefund(profile)},items});}catch(e){return errorJson(e);}}
 export async function POST(request){let claimed;try{
  const p=await readJson(request,5000),{client,profile,user,policiesAccepted}=await staff();
+ if(['share_message','message_history'].includes(p.action)){
+  if(!policiesAccepted)throw new HttpError('Accept the current policies before sharing payment requests.',403);
+  return privateJson(await shareCollection(client,p));
+ }
  if(p.action==='review_refund'||p.action==='refund'){
   if(!policiesAccepted||!mayRefund(profile))throw new HttpError('Owner or administrator access is required for refunds.',403);
   const {data:allowed,error}=await client.from('ig_collection_links').select('id,status,mode').eq('id',p.id).maybeSingle();
@@ -24,7 +29,11 @@ export async function POST(request){let claimed;try{
   if(binding.config?.mode!==mode||binding.request?.id!==allowed.id)throw new HttpError('Collection binding mismatch.',409);
   const config={...binding.config,secrets:openSettings('razorpay',binding.config.sealed,process.env.INTEGRATION_MASTER_KEY)};
   const review=await reviewCollectionRefund(config,binding.request);
-  if(p.action==='review_refund')return privateJson({review});
+  if(['share_message','message_history'].includes(p.action)){
+  if(!policiesAccepted)throw new HttpError('Accept the current policies before sharing payment requests.',403);
+  return privateJson(await shareCollection(client,p));
+ }
+ if(p.action==='review_refund')return privateJson({review});
   return privateJson({refund:await issueCollectionRefund(config,binding.request,review,p,user.id)});
  }
  if(p.action==='email'){
