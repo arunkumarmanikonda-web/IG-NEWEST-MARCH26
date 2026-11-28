@@ -35,7 +35,7 @@ export default function WhatsAppPreferences({initial, canLink}) {
     {canLink && <button className="button" disabled={busy}>Save WhatsApp preferences</button>}
     {saved.phone && <button value="off" formNoValidate disabled={busy}>Turn off and unlink WhatsApp</button>}
     <p role="status">{message}</p>
-    {saved.code && <p>From the number you entered, send <strong>LINK {saved.code}</strong> on WhatsApp to <strong>+91 89889 88988</strong> within 10 minutes.</p>}
+    {saved.code && <p>From the number you entered, send <strong>GULLU</strong> on WhatsApp to <strong>+91 89889 88988</strong>. When Gullu asks for your message, reply <strong>LINK {saved.code}</strong> within 10 minutes.</p>}
     {saved.verified && <p>Verified WhatsApp number ending {saved.phone.slice(-4)}.</p>}
   </form>;
 }
