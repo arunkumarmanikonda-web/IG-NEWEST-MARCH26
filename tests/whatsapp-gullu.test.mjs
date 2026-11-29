@@ -41,3 +41,20 @@ test('account linking and STOP bypass the language model and use the inbound sen
   await whatsappGullu({...input,question:'STOP'},actions);
   assert.deepEqual(calls,[{action:'link',code,sender:'919000000001'},{action:'stop',sender:'919000000001'}]);
 });
+
+test('callback and enquiry requests bypass search and enter the staff queue', async () => {
+  const noSearch = {...deps, admit:async () => assert.fail('unexpected search')};
+  for (const question of ['Arrange a call back please', 'Please raise a query and arrange a callback',
+    'Can you call me back tomorrow?', 'I would like to speak to an advisor', 'Raise an enquiry',
+    'Mujhe call karo please', 'मुझे कॉल करें', 'I need a callback']) {
+    const result = await whatsappGullu({...input, question}, noSearch);
+    assert.equal(result.action, 'handoff', question);
+    assert.doesNotMatch(result.reply, /privacy|grievances|https:/);
+  }
+});
+
+test('informational and negative callback messages do not request intervention', async () => {
+  for (const question of ['Please call me Arun', 'What is a callback?', 'Please do not call me', 'How do I raise an enquiry?']) {
+    assert.equal((await whatsappGullu({...input, question},deps)).action,'reply',question);
+  }
+});
