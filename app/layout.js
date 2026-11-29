@@ -11,6 +11,7 @@ import "./experience.css";
 import Link from "next/link";
 import AppFileReader from "./app-file-reader";
 import Navigation from "./navigation";
+import WhatsAppChatLink from "./whatsapp-chat-link";
 import { Arrow } from "./components";
 import { siteSection, livePractices } from "../lib/website";
 import { publicResidences } from "../lib/residences.mjs";
@@ -68,7 +69,9 @@ export default async function Layout({ children }) {
           </span>
           <nav className="utility-links" aria-label="Quick links">
             <Link href="/valuation">Explore the valuation studio <Arrow /></Link>
-            <Link href="/shortlist">Shortlist</Link><AccountLink />
+            <Link href="/shortlist">Shortlist</Link>
+            <WhatsAppChatLink>WhatsApp</WhatsAppChatLink>
+            <AccountLink />
           </nav>
         </div>
         <Navigation groups={groups} residences={residences ? { href: residences.href, name: residences.name } : null} practices={practices.map(({ slug, title, href }) => ({ slug, title, href }))} />
@@ -122,6 +125,7 @@ export default async function Layout({ children }) {
               <h2>Start a conversation</h2><p className="footer-legal">CIN {business.cin}<br/>GSTIN {business.gstin}{business.registered_office&&<><br/>{business.registered_office}</>}</p>
               <a href={"mailto:" + business.email}>{business.email}</a>
               <a href={"tel:" + business.phone}>{business.phone}</a>
+              <WhatsAppChatLink />
             </div>
           </div>
           <div className="footer-bottom">
