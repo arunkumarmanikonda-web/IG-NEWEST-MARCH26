@@ -1,4 +1,5 @@
 import Gullu from './widget';
+import WhatsAppChatLink from '../whatsapp-chat-link';
 
 export const metadata = {
   title: 'Chat with Gullu',
@@ -6,5 +7,5 @@ export const metadata = {
   robots: { index: false, follow: true },
 };
 export default function GulluPage() {
-  return <main id="main" className="gullu-page"><h1 className="sr-only">Chat with Gullu</h1><Gullu embedded /></main>;
+  return <main id="main" className="gullu-page"><h1 className="sr-only">Chat with Gullu</h1><Gullu embedded whatsAppLink={<WhatsAppChatLink />} /></main>;
 }

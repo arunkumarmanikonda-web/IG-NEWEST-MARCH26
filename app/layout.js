@@ -74,7 +74,7 @@ export default async function Layout({ children }) {
             <AccountLink />
           </nav>
         </div>
-        <Navigation groups={groups} residences={residences ? { href: residences.href, name: residences.name } : null} practices={practices.map(({ slug, title, href }) => ({ slug, title, href }))} />
+        <Navigation whatsAppLink={<WhatsAppChatLink />} groups={groups} residences={residences ? { href: residences.href, name: residences.name } : null} practices={practices.map(({ slug, title, href }) => ({ slug, title, href }))} />
         {children}
         <AppFileReader />
         <footer className="site-footer">

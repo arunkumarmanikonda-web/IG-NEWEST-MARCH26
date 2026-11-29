@@ -6,7 +6,7 @@ import { Arrow } from "./components";
 import PracticeStrip from "./practice-strip";
 import Gullu from "./gullu/widget";
 
-export default function Navigation({ groups, practices, residences = null }) {
+export default function Navigation({ groups, practices, residences = null, whatsAppLink }) {
   const path = usePathname();
   const showPractices = path === "/" || /^\/(practices|horeca|opportunities)(\/|$)/.test(path) && !path.endsWith("/teaser");
   const [open, setOpen] = useState(false);
@@ -137,7 +137,7 @@ export default function Navigation({ groups, practices, residences = null }) {
       </nav>
     </header>
     {showPractices && <PracticeStrip practices={practices} />}
-    {path && !/^\/(admin|account|login|auth|register|unsubscribe|pay|checkout|gullu)(\/|$)/.test(path) && !path.endsWith("/teaser") && <Gullu />}
+    {path && !/^\/(admin|account|login|auth|register|unsubscribe|pay|checkout|gullu)(\/|$)/.test(path) && !path.endsWith("/teaser") && <Gullu whatsAppLink={whatsAppLink} />}
     </>
   );
 }

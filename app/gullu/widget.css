@@ -22,3 +22,14 @@ body:has(> .gullu-in-app) > :is(.utility-bar, .site-header, .site-footer) { disp
 .gullu-in-app { padding: 0; }
 .gullu-in-app .g-embedded { width: 100%; }
 .gullu-in-app .g-panel { height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+
+.g-head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  color: #f4deb0;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.g-head a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
