@@ -1,19 +1,19 @@
 import type { ExpoConfig } from 'expo/config';
+import versions from './versions.json';
 
-// Android package accepted in India Gully's Play Console app on 26 November 2026.
-// The iOS identifier still needs Apple account confirmation before its first store build.
-// Changing a published identifier creates a different app.
+// Both stores use the existing India Gully application identifier.
 const config: ExpoConfig = {
   name: 'India Gully',
   slug: 'india-gully',
-  version: '1.0.4',
+  version: versions.default,
   orientation: 'default',
   icon: './assets/icon.png',
   scheme: 'indiagully',
   userInterfaceStyle: 'light',
   ios: {
     bundleIdentifier: 'com.indiagully.app',
-    buildNumber: '5',
+    version: versions.ios,
+    buildNumber: '6',
     supportsTablet: true,
     infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },

@@ -4,9 +4,10 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { FEED_URL, ORIGIN, canonicalUrl, deepLinkUrl, enquiryUrl, entryKey, filterEntries, formatDate, parseCatalogue, reconcileSaved } from './domain';
+import { FEED_URL, ORIGIN, canonicalUrl, enquiryUrl, entryKey, filterEntries, formatDate, parseCatalogue, reconcileSaved } from './domain';
 import SecureWebsite from './SecureWebsite';
-import { REVIEW_ORIGIN } from './workspace-navigation';
+import versions from '../versions.json';
+import { appLinkDestination, showDemoSignIns } from './workspace-navigation';
 import type { WebsiteMode } from './workspace-navigation';
 import type { Catalogue, Entry, SavedEntry } from './domain';
 import { clearPublicCache, readCache, readSaved, writeCache, writeSaved } from './storage';
@@ -142,9 +143,27 @@ function AppContent() {
     return () => { mounted = false; request.current?.abort(); };
   }, [refresh]);
   useEffect(() => {
-    void Linking.getInitialURL().then(url => { if (url) setPendingLink(deepLinkUrl(url)); }).catch(() => {});
-    const subscription = Linking.addEventListener('url', ({ url }) => setPendingLink(deepLinkUrl(url)));
-    return () => subscription.remove();
+    let receivedEvent = false;
+    let mounted = true;
+    const openLink = (link: string) => {
+      const target = appLinkDestination(link);
+      if (!target) return;
+      if ('mode' in target) {
+        setPendingLink(null);
+        setSelected(null);
+        setPublicWebsite(target.mode);
+      } else {
+        setPendingLink(target.url);
+      }
+    };
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      receivedEvent = true;
+      openLink(url);
+    });
+    void Linking.getInitialURL().then(url => {
+      if (mounted && !receivedEvent && url) openLink(url);
+    }).catch(() => {});
+    return () => { mounted = false; subscription.remove(); };
   }, []);
   useEffect(() => {
     if (!pendingLink) return;
@@ -259,14 +278,14 @@ function AppContent() {
           <View style={styles.buddyCard}><View style={styles.buddyIcon}><Image source={require('../assets/gullu.png')} style={{ width: 72, height: 72 }} accessible={false} /></View><Text style={styles.sectionTitle}>Meet Gullu.</Text><Text style={styles.paragraph}>Your India Gully buddy. Ask me about a property, compare hotel supplies, or tell me what you’re looking for.</Text><Button label="Chat with Gullu" onPress={() => setPublicWebsite('gullu')} /></View>
           {[{ title: 'Client sign in', detail: 'Sign in or register for your dashboard and shared data rooms.', icon: 'person-circle-outline' as Icon, action: () => setPublicWebsite('client') }, { title: 'Our practices', detail: 'Explore how we can help your business.', icon: 'business-outline' as Icon, action: () => setMoreSection('practices') }, { title: 'Perspectives', detail: 'Read the ideas shaping our world.', icon: 'newspaper-outline' as Icon, action: () => setMoreSection('perspectives') }, { title: 'Careers', detail: 'Explore open roles and apply to join India Gully.', icon: 'briefcase-outline' as Icon, action: () => setPublicWebsite('careers') }, { title: 'Speak with our team', detail: 'Tell us what you have in mind.', icon: 'people-outline' as Icon, action: () => void openWebsite(links.contact) }, { title: 'Privacy and your data', detail: 'Read our privacy notice.', icon: 'shield-checkmark-outline' as Icon, action: () => void openWebsite(links.privacy) }, { title: 'Delete account & data', detail: 'Request account deletion or manage your privacy rights.', icon: 'person-circle-outline' as Icon, action: () => void openWebsite(`${ORIGIN}/account/privacy?request=erasure`) }].map(item => <Pressable key={item.title} accessibilityRole="button" accessibilityLabel={item.title} onPress={item.action} style={styles.menuItem}><Ionicons name={item.icon} size={25} color={colors.gold} /><View style={{ flex: 1 }}><Text style={styles.menuTitle}>{item.title}</Text><Text style={styles.menuDetail}>{item.detail}</Text></View><Ionicons name="chevron-forward" color={colors.muted} size={20} /></Pressable>)}
           <Pressable accessibilityRole="button" onPress={() => Alert.alert('Clear offline catalogue?', 'Your saved shortlist will stay on this device. The public catalogue will download again when you refresh.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Clear catalogue', onPress: () => { void clearPublicCache().then(() => Alert.alert('Offline catalogue cleared')).catch(() => Alert.alert('Could not clear catalogue', 'Please try again.')); } }])} style={styles.clearLink}><Text style={styles.textActionText}>Clear offline catalogue</Text></Pressable>
-          {REVIEW_ORIGIN && <View style={styles.demoWorkspaces}>
+          {showDemoSignIns(Platform.OS) && <View style={styles.demoWorkspaces}>
             <Eyebrow>Demo · Sample data only</Eyebrow>
             <Text accessibilityRole="header" style={styles.sectionTitle}>Try our workspaces.</Text>
             <Text style={styles.menuDetail}>Explore the client and staff experience with sample data. Use demo credentials only; your real account belongs in the regular sign-in.</Text>
             <Button label="Demo client sign in" secondary icon="person-circle-outline" onPress={() => setPublicWebsite('demo-client')} />
             <Button label="Demo staff sign in" secondary icon="briefcase-outline" onPress={() => setPublicWebsite('demo-staff')} />
           </View>}
-          <Text style={styles.about}>India Gully · Version 1.0.4{`\n`}Celebrating Desiness.{`\n\n`}Your shortlist stays on this device. Client sign-in, Careers and Staff workspace open inside India Gully. Chat with Gullu or send an enquiry here.</Text>
+          <Text style={styles.about}>India Gully · Version {Platform.OS === 'ios' ? versions.ios : versions.default}{`\n`}Celebrating Desiness.{`\n\n`}Your shortlist stays on this device. Client sign-in, Careers and Staff workspace open inside India Gully. Chat with Gullu or send an enquiry here.</Text>
           <View style={styles.staffAccess}>
             <Text style={styles.staffCaption}>FOR THE INDIA GULLY TEAM</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Staff workspace sign in" onPress={() => setPublicWebsite('staff')} style={styles.staffLink}>

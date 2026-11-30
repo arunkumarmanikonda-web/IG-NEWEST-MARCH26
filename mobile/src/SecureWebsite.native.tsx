@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { websiteEntry, workspaceTarget } from './workspace-navigation';
+import versions from '../versions.json';
 import type { WebsiteProps } from './SecureWebsite';
 
 const ink = '#292821', gold = '#8a7333', paper = '#faf9f5';
@@ -61,7 +62,7 @@ function WorkspaceSession({ mode, publicUrl, backRef, onClose }: WebsiteProps) {
         // reset the app session at /login/mobile before showing login. Careers
         // opens public content directly and never requires account creation.
         incognito
-        applicationNameForUserAgent="IndiaGullyApp/1.0.4"
+        applicationNameForUserAgent={`IndiaGullyApp/${Platform.OS === 'ios' ? versions.ios : versions.default}`}
         dataDetectorTypes={Platform.OS === 'ios' ? ['none'] : undefined}
         sharedCookiesEnabled={false}
         thirdPartyCookiesEnabled={false}

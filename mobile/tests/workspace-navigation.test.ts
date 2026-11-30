@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAFF_APP_ENTRY_URL, CLIENT_APP_ENTRY_URL, CAREERS_APP_URL, websiteEntry, workspaceTarget } from '../src/workspace-navigation.ts';
+import { STAFF_APP_ENTRY_URL, CLIENT_APP_ENTRY_URL, CAREERS_APP_URL, websiteEntry, workspaceTarget, appLinkDestination, showDemoSignIns } from '../src/workspace-navigation.ts';
 import { parseReviewOrigin } from '../src/review-origin.ts';
 
 const DEMO = 'https://workspace-demo.example.com';
@@ -110,4 +110,32 @@ test('Gullu and public pages open inside the first-party shell on a fixed origin
   assert.equal(websiteEntry('public', null, '/contact?message=Hi').url, 'https://indiagully.com/contact?message=Hi');
   assert.equal(websiteEntry('public', null, 'https://outside.example/').url, 'https://indiagully.com');
   assert.equal(workspaceTarget(websiteEntry('gullu').url, 'gullu').kind, 'internal');
+});
+
+
+test('the iOS menu hides demo sign-ins even when reviewer access is configured', () => {
+  for (const origin of [null, DEMO]) {
+    assert.equal(showDemoSignIns('ios', origin), false);
+    assert.equal(websiteEntry('client', origin).url, CLIENT_APP_ENTRY_URL);
+    assert.equal(websiteEntry('staff', origin).url, STAFF_APP_ENTRY_URL);
+  }
+  assert.equal(showDemoSignIns('android', DEMO), true);
+  assert.equal(showDemoSignIns('android', null), false);
+});
+
+test('review links open only the configured sample sign-ins and need no catalogue', () => {
+  for (const role of ['client', 'staff'] as const) {
+    const link = `indiagully://review/${role}`;
+    const target = appLinkDestination(link, DEMO);
+    assert.ok(target && 'mode' in target);
+    assert.equal(target.mode, `demo-${role}`);
+    assert.equal(websiteEntry(target.mode, DEMO).origin, DEMO);
+    assert.equal(appLinkDestination(link, null), null);
+    for (const suffix of ['/', '?origin=https://indiagully.com', '#token', '/admin']) {
+      assert.equal(appLinkDestination(link + suffix, DEMO), null);
+    }
+  }
+  assert.equal(appLinkDestination('indiagully://review/admin', DEMO), null);
+  assert.deepEqual(appLinkDestination('indiagully://gullu', DEMO), { url: 'https://indiagully.com/gullu' });
+  assert.deepEqual(appLinkDestination('indiagully://careers', DEMO), { url: CAREERS_APP_URL });
 });
