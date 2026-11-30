@@ -216,11 +216,11 @@ jobs:
           profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$profiles"
           install -m 600 IndiaGully.mobileprovision "$profiles/$uuid.mobileprovision"
-          python3 - <<'PY'
-          import plistlib
+          python3 - "$uuid" <<'PY'
+          import plistlib, sys
           options = dict(method="app-store-connect", destination="export", teamID="KA479TFG3P",
                          signingStyle="manual", signingCertificate="Apple Distribution",
-                         manageAppVersionAndBuildNumber=False, provisioningProfiles={"com.indiagully.app":"India Gully App Store"})
+                         manageAppVersionAndBuildNumber=False, provisioningProfiles={"com.indiagully.app":sys.argv[1]})
           with open("export.plist","wb") as f:
               plistlib.dump(options, f)
           PY
