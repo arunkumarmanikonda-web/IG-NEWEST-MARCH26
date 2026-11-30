@@ -1,4 +1,4 @@
-import { ORIGIN, canonicalUrl } from './domain.ts';
+import { ORIGIN, canonicalUrl, deepLinkUrl } from './domain.ts';
 import { parseReviewOrigin } from './review-origin.ts';
 
 // Expo replaces this exact property access at bundle time. It is public build
@@ -9,6 +9,22 @@ export const STAFF_APP_ENTRY_URL = `${ORIGIN}/login/mobile`;
 export const CLIENT_APP_ENTRY_URL = `${ORIGIN}/login/mobile?audience=client`;
 export const CAREERS_APP_URL = `${ORIGIN}/careers`;
 export type WebsiteMode = 'staff' | 'client' | 'careers' | 'gullu' | 'public' | 'demo-staff' | 'demo-client';
+
+export function showDemoSignIns(platform: string, reviewOrigin: string | null = REVIEW_ORIGIN) {
+  return platform !== 'ios' && Boolean(reviewOrigin);
+}
+
+type AppLink = { mode: 'demo-client' | 'demo-staff' } | { url: string };
+
+export function appLinkDestination(link: string, reviewOrigin: string | null = REVIEW_ORIGIN): AppLink | null {
+  if (link === 'indiagully://review' || link.startsWith('indiagully://review/')) {
+    if (reviewOrigin && link === 'indiagully://review/client') return { mode: 'demo-client' };
+    if (reviewOrigin && link === 'indiagully://review/staff') return { mode: 'demo-staff' };
+    return null;
+  }
+  const url = deepLinkUrl(link);
+  return url ? { url } : null;
+}
 
 // Entry URLs are built into the app, never supplied by catalogue content.
 export function websiteEntry(mode: WebsiteMode, reviewOrigin: string | null = REVIEW_ORIGIN, publicUrl?: string) {
