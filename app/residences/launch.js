@@ -17,6 +17,7 @@ export default function ResidencesLaunch({config, detail = false, preview = fals
     </div>
     <div className={"residences-visual" + (!config.image && !config.video ? " residences-typography" : "")}>
       {config.video ? <video controls preload="none" playsInline poster={config.image || undefined} aria-label={config.imageAlt || config.name + " project film"}><source src={config.video} />Your browser cannot play this film. <a href={config.video}>Open the project film</a>.</video> : config.image ? <img src={config.image} alt={config.imageAlt} loading={detail ? "eager" : "lazy"} /> : <div aria-hidden="true"><img src="/brand/mark.svg" alt="" /><span>A place to<br /><em>call your own.</em></span><small>{config.location}</small></div>}
+      {config.image?.startsWith("/images/generated/") && <small className="residence-concept-caption">AI-generated concept illustration</small>}
     </div>
   </section>;
 }

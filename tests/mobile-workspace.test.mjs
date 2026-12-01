@@ -22,6 +22,7 @@ test('operational screens route into the app and owner functions direct staff to
 
 test('the new shell opens the role-checked admin dashboard and keeps payments on status only', () => {
   assert.equal(isMobileShell('/admin', undefined, 'Mozilla/5.0 IndiaGullyApp/1.0.4'), true);
+  assert.equal(isMobileShell('/admin/users', undefined, 'Mozilla/5.0 IndiaGullyApp/1.0.5'), true);
   for (const path of ['/admin','/admin/careers','/admin/clients','/admin/data-rooms','/admin/mailbox','/admin/settings']) {
     assert.equal(mobileStaffDestination(path, true), null);
   }

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import {currentPolicies} from '../../../../lib/policies';
 import { serverClient } from "../../../../lib/supabase/server";
 import { verifyEmailCode } from "../../../../lib/email-auth.mjs";
@@ -93,13 +94,26 @@ export async function POST(request) {
         throw new HttpError(
           "Accept the terms, privacy notice and data usage policy",
         );
+      const name = typeof p.name === "string" ? p.name.trim() : "";
+      if (!name || name.length > 120 || p.contactWebsite)
+        throw new HttpError("Enter your name as you would like it to appear on your account.");
+      const secret = process.env.ENQUIRY_INGEST_SECRET;
+      if (!secret) throw new HttpError("Registration screening is temporarily unavailable.", 503);
+      const ip = process.env.VERCEL ? request.headers.get("x-vercel-forwarded-for") || "unknown" : "local";
+      const rateKey = createHmac("sha256", secret).update("signup|" + ip.split(",")[0].trim()).digest("hex");
+      const screening = await anonymousServerClient().rpc("ig_signup_check", {
+        secret, rate_key: rateKey, display_name: name, email,
+      });
+      if (screening.error) throw new HttpError("Registration screening is temporarily unavailable.", 503);
+      if (screening.data === "rate") throw new HttpError("Too many registration attempts. Try again in 15 minutes.", 429);
+      if (screening.data) throw new HttpError("Please use your usual name and a lasting contact email. If this continues, contact hello@indiagully.com.");
       const { data, error } = await client.auth.signUp({
         email,
         password: p.password,
         options: {
           emailRedirectTo: new URL("/auth/callback", requestOrigin(request))
             .href,
-          data: { display_name: String(p.name || "").slice(0, 120) },
+          data: { display_name: name },
         },
       });
       if (error)

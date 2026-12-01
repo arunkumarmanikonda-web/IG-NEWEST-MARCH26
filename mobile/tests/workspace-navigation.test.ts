@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAFF_APP_ENTRY_URL, CLIENT_APP_ENTRY_URL, CAREERS_APP_URL, websiteEntry, workspaceTarget, appLinkDestination, showDemoSignIns } from '../src/workspace-navigation.ts';
+import { STAFF_APP_ENTRY_URL, CLIENT_APP_ENTRY_URL, CAREERS_APP_URL, websiteEntry, workspaceTarget, appLinkDestination } from '../src/workspace-navigation.ts';
 import { parseReviewOrigin } from '../src/review-origin.ts';
 
 const DEMO = 'https://workspace-demo.example.com';
@@ -113,14 +114,13 @@ test('Gullu and public pages open inside the first-party shell on a fixed origin
 });
 
 
-test('the iOS menu hides demo sign-ins even when reviewer access is configured', () => {
+test('public menus offer normal sign-ins even with a reviewer origin', () => {
+  const menu = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(menu, /setPublicWebsite\('demo-(client|staff)'\)/);
   for (const origin of [null, DEMO]) {
-    assert.equal(showDemoSignIns('ios', origin), false);
     assert.equal(websiteEntry('client', origin).url, CLIENT_APP_ENTRY_URL);
     assert.equal(websiteEntry('staff', origin).url, STAFF_APP_ENTRY_URL);
   }
-  assert.equal(showDemoSignIns('android', DEMO), true);
-  assert.equal(showDemoSignIns('android', null), false);
 });
 
 test('review links open only the configured sample sign-ins and need no catalogue', () => {

@@ -21,6 +21,7 @@ export default function AuthForm({ register = false, returnTo=null, projectTitle
           email: form.get("email"),
           password: form.get("password"),
           name: form.get("name"),
+          contactWebsite: register ? form.get("contactWebsite") : undefined,
           terms: form.get("terms") === "on",
           privacy: form.get("privacy") === "on",
           dataUse: form.get("dataUse") === "on",
@@ -56,6 +57,7 @@ export default function AuthForm({ register = false, returnTo=null, projectTitle
           : "Receive a one-time sign-in code by email. Your registered account opens its assigned workspace."}
       </p>
       {register && projectTitle && <p>Your identity documents are encrypted during upload and in storage. <Link href="/privacy#identity-documents">How we protect your documents</Link></p>}
+      {register && <div aria-hidden="true" style={{position:"absolute",left:"-10000px"}}><label>Leave empty<input name="contactWebsite" autoComplete="off" tabIndex={-1}/></label></div>}
       {register && (
         <label>
           Your name

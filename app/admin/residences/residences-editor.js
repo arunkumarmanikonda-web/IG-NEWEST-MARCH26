@@ -4,14 +4,14 @@ import Link from "next/link";
 import {residencesDefaults,residencePlacements,validateResidences,publicResidences} from "../../../lib/residences.mjs";
 import ResidencesLaunch from "../../residences/launch";
 import BrandLogoField from "../cms/site/brand-logo-field";
-import MediaLibrary from "../media-library";
+import LaunchAssets from "./launch-assets";
 import "./studio.css";
 
 const indiaInput = value => value ? new Date(Date.parse(value)+330*60000).toISOString().slice(0,16) : "";
 const indiaDate = value => value ? new Date(value+":00+05:30").toISOString() : "";
 const readable = value => new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(new Date(value))+" IST";
 
-export default function ResidencesEditor({record,live,media,mediaError,scheduling}) {
+export default function ResidencesEditor({record,live,media,mediaError,jobs,jobsError,scheduling}) {
   const [value,setValue] = useState(record?.content || residencesDefaults);
   const [version,setVersion] = useState(record?.version || 0);
   const [liveVersion,setLiveVersion] = useState(live?.version || 0);
@@ -51,7 +51,9 @@ export default function ResidencesEditor({record,live,media,mediaError,schedulin
   return <div className="residences-studio">
     <header className="module-heading"><div><span className="eyebrow">OUR OWN RESIDENTIAL PROJECT</span><h2>India Gully Residences</h2><p>Prepare the launch once. Publish its project page and homepage introduction together.</p></div>{active && <Link className="module-link" href="/residences" target="_blank" rel="noreferrer">View public page ↗</Link>}</header>
     <div className="residence-status"><strong>{active ? "Live" : scheduled ? "Scheduled" : "Hidden from public pages"}</strong><span>Draft revision {version} · Live revision {liveVersion || "none"}{dirty ? " · Unsaved changes" : ""}</span>{scheduled && <span>Next publication: {readable(scheduled)}</span>}</div>
-    <form onSubmit={save} className="workspace-card residence-form">
+    <nav aria-label="Launch tools" className="workspace-actions"><a href="#launch-uploads">Upload project images</a><a href="#launch-ai">Generate copy and imagery</a><a href="#launch-settings">Launch settings</a></nav>
+    <LaunchAssets value={value} edit={edit} media={media} mediaError={mediaError} jobs={jobs} jobsError={jobsError}/>
+    <form id="launch-settings" onSubmit={save} className="workspace-card residence-form">
       <fieldset disabled={busy}><legend>Launch settings</legend>
         <div className="residence-field-grid"><label className="check"><input type="checkbox" checked={value.enabled} onChange={event=>edit({enabled:event.target.checked})}/>Enable the published launch</label><label className="check"><input type="checkbox" checked={value.homepage} onChange={event=>edit({homepage:event.target.checked})}/>Show on the homepage</label>
           <label>Homepage placement<select value={value.placement} onChange={event=>edit({placement:event.target.value})}>{Object.entries(residencePlacements).map(([key,label])=><option value={key} key={key}>{label}</option>)}</select></label>
@@ -78,6 +80,6 @@ export default function ResidencesEditor({record,live,media,mediaError,schedulin
     <section className="residence-preview" aria-label="Launch preview"><div className="residence-preview-heading"><div><h3>Preview before publishing</h3><p>This private preview uses your current edits.</p></div><div className="workspace-actions"><button type="button" aria-pressed={preview==="home"} onClick={()=>setPreview("home")}>Homepage</button><button type="button" aria-pressed={preview==="page"} onClick={()=>setPreview("page")}>Project page</button></div></div>
       {previewValue ? <ResidencesLaunch config={previewValue} detail={preview==="page"} preview /> : <p role="status">Complete the preview fields: {previewError}</p>}
     </section>
-    {mediaError ? <p role="alert">The media library could not be loaded. Refresh to try again. Your project text can still be edited.</p> : <MediaLibrary assets={media} onChoose={(image,imageAlt)=>edit({image,imageAlt})} />}
+
   </div>;
 }

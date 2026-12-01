@@ -1,6 +1,7 @@
 "use client";
 import {practiceOptions,scopeRights} from "../../lib/business.mjs";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { portalAction } from "../account/profile";
 const roles = [
@@ -197,18 +198,34 @@ export function TaxonomyManager({ items }) {
     </section>
   );
 }
-export function UserManager({ users, invitations, isOwner }) {
-  const state = useAction(),
-    [selected, setSelected] = useState(null);
+export function UserManager({ users, invitations, isOwner, filters, page, total }) {
+  const state = useAction();
+  const [selected, setSelected] = useState(null);
+  const [inviting, setInviting] = useState(false);
+  const heading = useRef(null);
+  useEffect(() => {
+    if (selected || inviting) heading.current?.focus();
+  }, [selected, inviting]);
+  function pageUrl(next) {
+    const query = new URLSearchParams(Object.entries(filters).filter(([,v])=>v));
+    query.set("page", String(next));
+    return "/admin/users?" + query;
+  }
   return (
     <section className="workspace-card">
-      <h2>Users & invitations</h2>
-      <p>
-        Invite staff by their work email. They must verify that email, accept
-        policies once and verify with an authenticator or email code.
-        Existing staff go directly to their assigned workspace. Role or
-        status changes revoke existing sessions.
-      </p>
+      <div className="workspace-actions"><h2>Users &amp; permissions</h2>
+        <button type="button" onClick={()=>{setSelected(null);setInviting(true);}}>Create invitation</button>
+      </div>
+      <form action="/admin/users" className="workspace-form" key={JSON.stringify(filters)}>
+        <label>Search name, email or organisation<input type="search" name="q" defaultValue={filters.q} maxLength={180}/></label>
+        <label>User type<select name="role" defaultValue={filters.role}><option value="">All types</option><option value="staff">All staff</option>{roles.map(role=><option key={role} value={role}>{role.replaceAll("_"," ")}</option>)}</select></label>
+        <label>Account state<select name="state" defaultValue={filters.state}><option value="">All states</option>{["active","suspended","closed"].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>Registration review<select name="review" defaultValue={filters.review}><option value="">All registrations</option><option value="flagged">Possible spam</option></select></label>
+        <div className="workspace-actions"><button>Apply filters</button><Link href="/admin/users">Clear filters</Link></div>
+      </form>
+      {(selected || inviting) && <section aria-label="Account editor">
+      <h3 ref={heading} tabIndex={-1}>{selected ? "Edit " + (selected.display_name || selected.email) : "Invite a user"}</h3>
+      {selected && <p>{selected.email}</p>}
       <form
         key={selected?.id || "invite"}
         className="workspace-form"
@@ -225,7 +242,7 @@ export function UserManager({ users, invitations, isOwner }) {
             roles: f.getAll("roles"),
             practice_grants: Object.fromEntries(practiceOptions.map(([key])=>[key,f.getAll("scope_"+key)]).filter(([,rights])=>rights.length)),
           });
-          if (ok) setSelected(null);
+          if (ok) {setSelected(null);setInviting(false);}
         }}
       >
         <label>
@@ -269,7 +286,7 @@ export function UserManager({ users, invitations, isOwner }) {
         <fieldset className="wide role-grid">
           <legend>Roles</legend>
           {roles
-            .filter((x) => isOwner || x !== "owner")
+            .filter((x) => isOwner || ["client","vendor"].includes(x))
             .map((x) => (
               <label className="check" key={x}>
                 <input
@@ -277,7 +294,7 @@ export function UserManager({ users, invitations, isOwner }) {
                   name="roles"
                   value={x}
                   defaultChecked={
-                    selected?.roles.includes(x) || (!selected && x === "editor")
+                    selected?.roles.includes(x) || (!selected && x === (isOwner ? "editor" : "client"))
                   }
                 />
                 {x.replaceAll("_", " ")}
@@ -289,14 +306,16 @@ export function UserManager({ users, invitations, isOwner }) {
           <button className="primary" disabled={state.busy}>
             {selected ? "Save and revoke sessions" : "Create invitation and email code"}
           </button>
-          {selected && (
-            <button type="button" onClick={() => setSelected(null)}>
+          {(selected || inviting) && (
+            <button type="button" onClick={() => {setSelected(null);setInviting(false);}}>
               Cancel
             </button>
           )}
         </div>
       </form>
+      </section>}
       <Result state={state} />
+      <p>{total} matching {total === 1 ? "account" : "accounts"}{total > 0 && " · Page " + page + " of " + Math.ceil(total/40)}</p>
       <div className="table-scroll">
         <table className="workspace-table">
           <thead>
@@ -316,11 +335,13 @@ export function UserManager({ users, invitations, isOwner }) {
                   {x.email}
                 </td>
                 <td>{x.roles.join(", ")}</td>
-                <td>{x.status}</td>
+                <td>{x.status}{x.review_reason && <p>Possible spam · {x.review_reason}</p>}</td>
                 <td>
+                  <Link href={"/admin/users/"+x.id}>View profile</Link>{" · "}
                   <button
                     className="text-button"
-                    onClick={() => setSelected(x)}
+                    disabled={state.busy || (!isOwner && !x.roles.every(r=>["client","vendor"].includes(r)))}
+                    onClick={() => {setInviting(false);setSelected(x);}}
                   >
                     Edit
                   </button>
@@ -359,6 +380,7 @@ export function UserManager({ users, invitations, isOwner }) {
           </tbody>
         </table>
       </div>
+      <nav className="workspace-actions" aria-label="User directory pages">{page>1 && <Link href={pageUrl(page-1)}>Previous page</Link>}{page*40<total && <Link href={pageUrl(page+1)}>Next page</Link>}</nav>
       <h3>Invitations</h3>
       <ul>
         {invitations.map((x) => (

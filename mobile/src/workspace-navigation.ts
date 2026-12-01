@@ -10,10 +10,6 @@ export const CLIENT_APP_ENTRY_URL = `${ORIGIN}/login/mobile?audience=client`;
 export const CAREERS_APP_URL = `${ORIGIN}/careers`;
 export type WebsiteMode = 'staff' | 'client' | 'careers' | 'gullu' | 'public' | 'demo-staff' | 'demo-client';
 
-export function showDemoSignIns(platform: string, reviewOrigin: string | null = REVIEW_ORIGIN) {
-  return platform !== 'ios' && Boolean(reviewOrigin);
-}
-
 type AppLink = { mode: 'demo-client' | 'demo-staff' } | { url: string };
 
 export function appLinkDestination(link: string, reviewOrigin: string | null = REVIEW_ORIGIN): AppLink | null {

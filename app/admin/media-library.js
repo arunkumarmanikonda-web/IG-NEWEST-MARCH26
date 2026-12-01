@@ -9,6 +9,8 @@ export default function MediaLibrary({
   onChoose,
   defaultPractice = "corporate",
   productMode = false,
+  uploadOpen = false,
+  title = "Media library",
   onEnhance,
 }) {
   const [busy, setBusy] = useState(false),
@@ -40,7 +42,7 @@ export default function MediaLibrary({
       <div className="module-heading">
         <div>
           <span className="eyebrow">APPROVED SOURCE IMAGERY</span>
-          <h3>Media library</h3>
+          <h3>{title}</h3>
           <p>
             Upload actual property or product photographs, prepare the posting
             frame and approve them for publication. No upload size cap is
@@ -49,7 +51,7 @@ export default function MediaLibrary({
           </p>
         </div>
       </div>
-      <details open={productMode || undefined}>
+      <details open={productMode || uploadOpen || undefined}>
         <summary>Upload & prepare an image</summary>
         <form
           className="workspace-form"
