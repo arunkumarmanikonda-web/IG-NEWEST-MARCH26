@@ -14,5 +14,5 @@ export async function POST(request){let job;try{
  if(error)throw new HttpError(error.message,error.code==='42501'?403:429);job=data;
  const result=await generateEditorialDraft(config,context);
  await integrationRpc('ig_ai_finish',{id:job.id,status:'ready',...result});
- return privateJson({ok:true,id:job.id});
+ return privateJson({ok:true,id:job.id,...(input.returnDraft===true?{draft:result.draft}:{})});
 }catch(e){if(job)await integrationRpc('ig_ai_finish',{id:job.id,status:'failed'}).catch(()=>{});return errorJson(e instanceof HttpError?e:new HttpError(e.message||'Draft generation unavailable',503));}}

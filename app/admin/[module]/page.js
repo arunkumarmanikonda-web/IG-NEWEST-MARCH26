@@ -297,13 +297,18 @@ export default async function Module({ params, searchParams }) {
     );
   }
   if (module === "users") {
-    const { data, error } = await client.rpc("ig_admin_users");
+    const query = await searchParams || {};
+    const filters = Object.fromEntries(["role", "state", "review", "q"].map(key =>
+      [key, typeof query[key] === "string" ? query[key].trim().slice(0,180) : ""]));
+    const page = Math.max(1, Math.min(250001, parseInt(query.page, 10) || 1));
+    const { data, error } = await client.rpc("ig_user_directory", {p:{...filters, offset:(page-1)*40}});
     return error ? (
       <p role="alert">
         User administration requires an owner or administrator role.
       </p>
     ) : (
       <UserManager
+        filters={filters} page={page} total={data.total}
         users={data.users}
         invitations={data.invitations}
         isOwner={profile.roles.includes("owner")}

@@ -28,3 +28,5 @@
 .residences-breadcrumb a{color:inherit}
 @media(max-width:800px){.residences-launch{grid-template-columns:1fr}.residences-copy{padding:38px 24px}.residences-visual{min-height:320px}.residences-visual>img,.residences-visual>video{min-height:260px;max-height:540px;aspect-ratio:4/3}.residences-typography{padding:24px}.residences-typography>div{min-height:300px;padding:36px 24px;gap:26px}.residences-detail{min-height:0}.residences-copy h1,.residences-copy h2{font-size:42px}}
 @media(prefers-reduced-motion:reduce){.residences-launch *{scroll-behavior:auto;transition:none}}
+
+.residences-visual{position:relative}.residence-concept-caption{position:absolute;left:.75rem;bottom:.75rem;background:#24221f;color:#fff;padding:.3rem .55rem;font-size:.75rem}

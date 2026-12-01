@@ -21,11 +21,10 @@ This is a native Expo / React Native application sharing India Gully’s publish
 ### Optional isolated demo workspace
 
 `EXPO_PUBLIC_REVIEW_ORIGIN` is an optional **build-time** HTTPS origin. Leave it
-unset to omit demo access. The public iOS menu offers the live client and staff
-sign-ins. On Android, a configured review origin also enables the sample
-workspace buttons under More.
+unset to omit demo access. The public Android and iOS menus offer live client and staff
+sign-ins. Sample accounts are reached using the private reviewer links below.
 
-For App Store Connect's private App Review Information, give reviewers the
+In the stores’ private review instructions, give reviewers the
 following directions alongside the existing isolated reviewer credentials:
 
 > Install the submitted build on an iPhone or iPad. In Safari's address bar,
