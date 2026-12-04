@@ -11,9 +11,9 @@ After template approval, select the matching template for each API campaign in A
 
 ## Gullu flow
 
-Create an inbound customer-service flow for the official number. Send a brief introduction identifying Gullu as India Gully’s AI assistant. Capture the customer's message and use the WhatsApp sender number supplied by AiSensy. Preserve the previous context value in a per-contact attribute. Clear context when the conversation ends.
+Create an inbound customer-service flow for the official number. Route an inbound greeting to Gullu once. The endpoint introduces Gullu and asks what to call the customer. Disable any overlapping welcome-message automation for the same trigger. Capture the customer's message and use the WhatsApp sender number supplied by AiSensy. Preserve the previous context value in a per-contact attribute. Clear context when the conversation ends.
 
-Use an API Request block with POST to https://indiagully.com/api/whatsapp/gullu, JSON content and an Authorization bearer header containing the dedicated production AISENSY_GULLU_FLOW_SECRET. The payload has sender, question and optional context string fields. Keep the integration master key and the outbound campaign API key out of this flow.
+Use an API Request block with POST to https://indiagully.com/api/whatsapp/gullu, JSON content and an Authorization bearer header containing the dedicated production AISENSY_GULLU_FLOW_SECRET. The payload has sender, question and optional context string fields. For audio, send messageType set to voice and the provider transcript in transcript if available. Without a transcript the endpoint returns handoff for staff to listen. Keep the integration master key and the outbound campaign API key out of this flow.
 
 On a successful response, map action, reply and context. For reply, display the reply and accept the next incoming message. For handoff, route to Request Intervention and pause the bot while staff own the conversation. Route callback errors and unsupported attachments to the same staff queue. Ensure AiSensy's opt-out handling also sends inbound STOP to the endpoint so account preferences and provider suppression agree. Never send the opaque context attribute to a customer.
 

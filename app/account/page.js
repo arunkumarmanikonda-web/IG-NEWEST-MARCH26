@@ -32,7 +32,7 @@ export default async function AccountPage({ searchParams }) {
     );
   const canOpenRooms = policiesAccepted && !profile.must_change_password;
   const [release, {data: rooms}, {data: mandates, error: mandateError}, preferences] = await Promise.all([
-    currentPolicies(),
+    policiesAccepted ? null : currentPolicies(),
     canOpenRooms ? client.rpc("ig_room_dashboard", {p:{}}) : {data:[]},
     canOpenRooms ? client.rpc("ig_retail_dashboard") : {},
     policiesAccepted ? client.from("ig_consents").select("granted,practices")
