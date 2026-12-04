@@ -58,3 +58,20 @@ test('informational and negative callback messages do not request intervention',
     assert.equal((await whatsappGullu({...input, question},deps)).action,'reply',question);
   }
 });
+
+test('first greetings ask for a name and leave the next turn open for a real request', async () => {
+  const first = await whatsappGullu({...input,question:'Hi'},deps);
+  assert.match(first.reply,/what should I call you/i);
+  const name = await whatsappGullu({...input,context:first.context,question:'Arun'},deps);
+  assert.match(name.reply,/Good to meet you, Arun/);
+  const callback = await whatsappGullu({...input,context:first.context,question:'Arrange a callback'},deps);
+  assert.equal(callback.action,'handoff');
+  assert.match((await whatsappGullu({...input,question:'नमस्ते'},deps)).reply,/नाम/);
+});
+test('voice transcripts follow the same callback path; missing transcripts request human help', async () => {
+  for (const transcript of ['Arrange a callback', '']) {
+    const result = await whatsappGullu({sender:input.sender,messageType:'voice',transcript},deps);
+    assert.equal(result.action,'handoff');
+    assert.doesNotMatch(result.reply,/privacy|grievance/i);
+  }
+});
