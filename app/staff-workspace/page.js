@@ -14,7 +14,7 @@ const tabs = [['listings','Property listings'], ['catalogue','Product catalogue'
 
 export default async function StaffWorkspace({ searchParams }) {
   const {client, user} = await mobileStaffContext();
-  const {error} = await client.rpc('ig_admin_overview');
+  const {error} = await client.rpc('ig_require_staff_workspace');
   if (error) return <main className="auth-page"><section className="portal-form"><h1>Staff access required</h1><Link href="/account?profile=1">Return to account</Link></section></main>;
   const query = await searchParams;
   const view = query?.view;

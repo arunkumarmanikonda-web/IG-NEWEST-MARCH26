@@ -1,5 +1,5 @@
 import { siteSection } from "../../lib/website";
-import { companyContent } from "../../lib/editorial";
+import { companyPeople } from "../../lib/editorial";
 import { pageMeta } from "../../lib/seo.mjs";
 import { PageHero, ContactBand } from "../components";
 import { LeadershipCards, ConfidentialityBand } from "../editorial-components";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata = pageMeta("/leadership");
 export default async function Page() {
   const copy = await siteSection("leadership");
-  const { people } = await companyContent();
+  const people = await companyPeople();
   return (
     <main id="main">
       <PageHero

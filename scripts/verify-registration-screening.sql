@@ -24,6 +24,7 @@ begin
  select jsonb_build_object('sub',u.id,'session_id',s.id,'role','authenticated','aal','aal1')::text into strict buyer_jwt
  from auth.users u join auth.sessions s on s.user_id=u.id where u.email='buyer@example.invalid' limit 1;
  perform set_config('request.jwt.claims',staff_jwt,true);
+ perform public.ig_require_staff_workspace();
  directory:=public.ig_user_directory('{"role":"staff","q":"owner@example.invalid"}');
  assert (directory->>'total')::int=1;
  assert (public.ig_user_directory(jsonb_build_object('id',directory #>> '{users,0,id}')) #>> '{users,0,email}')='owner@example.invalid';
@@ -34,5 +35,8 @@ begin
  denied:=false;
  begin perform public.ig_user_directory('{}'); exception when insufficient_privilege then denied:=true; end;
  assert denied,'Client could open administrative directory';
+ denied:=false;
+ begin perform public.ig_require_staff_workspace(); exception when insufficient_privilege then denied:=true; end;
+ assert denied,'Client could enter staff workspace';
 end $$;
 rollback;

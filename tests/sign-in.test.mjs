@@ -22,7 +22,7 @@ function clientFor(record = profile, status = verified, errors = {}, user = { id
 test('existing staff skip invitation activation and route through protected permissions', async () => {
  const client = clientFor();
  assert.equal((await finishSignIn(client)).next, '/admin');
- assert.deepEqual(client.calls, ['ig_signin_status', 'ig_admin_overview']);
+ assert.deepEqual(client.calls, ['ig_signin_status', 'ig_require_staff_workspace']);
  const passwordOnly = clientFor(profile, { ...verified, verified: false });
  assert.equal((await finishSignIn(passwordOnly)).next, '/login/verify');
  assert.deepEqual(passwordOnly.calls, ['ig_signin_status']);
@@ -39,7 +39,7 @@ test('invitation activation requires both recorded acceptance and verification',
  const invited = { ...profile, roles: ['client'] };
  const client = clientFor(invited, { ...verified, pending_invitation: true });
  assert.equal((await finishSignIn(client)).next, '/admin');
- assert.deepEqual(client.calls, ['ig_signin_status', 'ig_accept_invitation', 'ig_admin_overview']);
+ assert.deepEqual(client.calls, ['ig_signin_status', 'ig_accept_invitation', 'ig_require_staff_workspace']);
  for (const status of [{ ...verified, verified: false }, { ...verified, accepted: false }]) {
   const blocked = clientFor(invited, { ...status, pending_invitation: true });
   await finishSignIn(blocked);
@@ -47,7 +47,7 @@ test('invitation activation requires both recorded acceptance and verification',
  }
 });
 test('verification and permission failures never silently grant access', async () => {
- for (const name of ['ig_signin_status', 'ig_admin_overview']) {
+ for (const name of ['ig_signin_status', 'ig_require_staff_workspace']) {
   await assert.rejects(() => finishSignIn(clientFor(profile, verified, { [name]: { code: '42501' } })), error => error.status === 503);
  }
 });

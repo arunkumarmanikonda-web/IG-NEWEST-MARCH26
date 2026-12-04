@@ -76,7 +76,8 @@ export default function AppFileReader() {
       setFile({name: name || 'Document', loading:true});
       try {
         if (!blob) {
-          const response = await fetch(href,{credentials:'same-origin',cache:'no-store',signal:abort.current.signal});
+          const response = await fetch(href,{credentials:'same-origin',cache:'no-store',signal:abort.current.signal,
+            headers:{'X-India-Gully-Reader':'1'}});
           if (!response.ok) throw Error('This file is unavailable or your access has changed.');
           if (!name) name = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/i)?.[1];
           blob = await response.blob();
@@ -98,15 +99,22 @@ export default function AppFileReader() {
     function blobEvent(event) { event.preventDefault(); void open(event.detail); }
     function click(event) {
       const link=event.target.closest?.('a[href]');
-      if (!link || !appFileLink(link.href,location.origin)) return;
-      event.preventDefault(); event.stopPropagation();
-      void open({href:link.href,name:link.download || link.dataset.filename});
+      if (!link || event.defaultPrevented) return;
+      if (appFileLink(link.href,location.origin)) {
+        event.preventDefault(); event.stopPropagation();
+        void open({href:link.href,name:link.download || link.dataset.filename});
+      } else if (link.target === '_blank' && new URL(link.href).origin === location.origin) {
+        // A separate native window can lose the signed-in page and its back history.
+        event.preventDefault(); event.stopPropagation();
+        location.assign(link.href);
+      }
     }
     function submit(event) {
       const form=event.target;
-      if (form.method.toLowerCase()!=='get' || !appFileLink(form.action,location.origin)) return;
-      event.preventDefault(); event.stopPropagation();
+      if (form.method.toLowerCase()!=='get') return;
       const url=new URL(form.action); url.search=new URLSearchParams(new FormData(form)).toString();
+      if (!appFileLink(url.href,location.origin)) return;
+      event.preventDefault(); event.stopPropagation();
       void open({href:url.href});
     }
     window.addEventListener('ig-open-file',blobEvent);

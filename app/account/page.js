@@ -16,12 +16,10 @@ export const metadata = {
 export default async function AccountPage({ searchParams }) {
   const { client, user, profile, signInStatus, policiesAccepted } = await accountContext();
   if (!user || !profile) redirect("/login");
-  const returnTo=portalReturn((await searchParams)?.next);
-  const release=await currentPolicies();
-  if (!release && !policiesAccepted) return <PolicyUnavailable/>;
-  const policyVersion=release?.version;
+  const params = await searchParams;
+  const returnTo=portalReturn(params?.next);
   const destination = accountDestination(profile, signInStatus);
-  if ((await searchParams)?.profile !== "1" && ["/admin", "/login/verify", "/account/security"].includes(destination)) redirect(destination);
+  if (params?.profile !== "1" && ["/admin", "/login/verify", "/account/security"].includes(destination)) redirect(destination);
   if (returnTo && policiesAccepted && destination==="/account" && profile.status==="active") redirect(returnTo);
   if (profile.status !== "active")
     return (
@@ -32,18 +30,22 @@ export default async function AccountPage({ searchParams }) {
         </div>
       </main>
     );
-  const { data: rooms } =
-    policiesAccepted && !profile.must_change_password
-      ? await client.rpc("ig_room_dashboard", { p: {} })
-      : { data: [] };
-  const {data:mandates,error:mandateError}=policiesAccepted && !profile.must_change_password ? await client.rpc("ig_retail_dashboard") : {};
-  const preferences = policiesAccepted ? await client.from("ig_consents").select("granted,practices")
-    .eq("user_id",user.id).eq("purpose","personalisation").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(1).maybeSingle() : {};
+  const canOpenRooms = policiesAccepted && !profile.must_change_password;
+  const [release, {data: rooms}, {data: mandates, error: mandateError}, preferences] = await Promise.all([
+    currentPolicies(),
+    canOpenRooms ? client.rpc("ig_room_dashboard", {p:{}}) : {data:[]},
+    canOpenRooms ? client.rpc("ig_retail_dashboard") : {},
+    policiesAccepted ? client.from("ig_consents").select("granted,practices")
+      .eq("user_id",user.id).eq("purpose","personalisation").order("created_at",{ascending:false})
+      .order("id",{ascending:false}).limit(1).maybeSingle() : {},
+  ]);
+  if (!release && !policiesAccepted) return <PolicyUnavailable/>;
+  const policyVersion=release?.version;
   const updates = preferences.data?.granted ? await recentUpdates(client,preferences.data.practices || []) : [];
   return (
     <main id="main" className="auth-page account-dashboard">
       <div>
-        <nav className="journey-dashboard-nav" aria-label="Your work"><Link href="/shortlist">Saved listings & comparison</Link><Link href="/account/enquiries">Enquiries & follow-up</Link><Link href="/account/nda">NDAs & access requests</Link><Link href="/account/procurement">Procurement requests</Link></nav>
+        <nav className="journey-dashboard-nav" aria-label="Your work"><Link href="/gullu">Chat with Gullu</Link><Link href="/shortlist">Saved listings & comparison</Link><Link href="/account/enquiries">Enquiries & follow-up</Link><Link href="/account/nda">NDAs & access requests</Link><Link href="/account/procurement">Procurement requests</Link></nav>
         <Account returnTo={returnTo} profile={profile} email={user.email} policyVersion={policyVersion} policiesAccepted={policiesAccepted} pendingInvitation={signInStatus?.pending_invitation} />
         {mandateError && <p role="alert">Your retail mandates could not be loaded. Refresh to retry.</p>}
         {!!mandates?.length && <section className="shared-rooms"><h2>Your retail mandates</h2>{mandates.map(m=><article className="workspace-card" key={m.room_id}><h3>{m.title}</h3><p>{m.side}</p>{m.room_open?<Link href={"/account/data-rooms/"+m.room_id}>Open mandate room →</Link>:<p>Your mandate is on your dashboard. The team controls document access.</p>}</article>)}</section>}

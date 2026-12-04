@@ -21,7 +21,7 @@ export default async function AdminLayout({ children }) {
     redirect("/account/security");
   if (!isStaff(profile)) redirect("/account");
   if (!staffVerified) redirect("/login/verify");
-  const { error } = await client.rpc("ig_admin_overview");
+  const { error } = await client.rpc("ig_require_staff_workspace");
   if (error)
     return (
       <main id="main" className="auth-page">

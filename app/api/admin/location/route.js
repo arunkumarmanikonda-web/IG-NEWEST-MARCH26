@@ -19,7 +19,7 @@ export async function POST(request) {
       (!isStaff(profile) || !staffVerified)
     )
       throw new HttpError("Staff sign-in required", 403);
-    const access = await client.rpc("ig_admin_overview");
+    const access = await client.rpc("ig_require_staff_workspace");
     if (access.error) throw new HttpError("Staff access required", 403);
     return privateJson(await resolveMapLink(p.source));
   } catch (e) {
