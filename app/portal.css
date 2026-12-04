@@ -572,7 +572,16 @@
   margin-top: 15px;
 }
 @media (max-width: 800px) {
-  .account-dashboard > div,
+  .account-dashboard > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-dashboard > div > * {
+    min-width: 0;
+  }
+  .account-dashboard .portal-form .module-tabs {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
   .room-browser,
   .room-card-grid {
     grid-template-columns: 1fr;
