@@ -138,3 +138,29 @@ test('unconfigured mobile catalogue fails clearly and default Residences stays h
  const launch=await request.get('/residences');
  expect(launch.status()).toBe(404);
 });
+
+test('in-app first-party links stay in the same window with working back navigation', async ({browser}) => {
+  for (const userAgent of [
+    'Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 IndiaGullyApp/1.0.5',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6) AppleWebKit/605.1.15 Mobile/15E148 IndiaGullyApp/1.0.4',
+  ]) {
+    const context = await browser.newContext({baseURL:'http://127.0.0.1:3100', userAgent});
+    try {
+      const page = await context.newPage();
+      await page.goto('/gullu/app');
+      await expect(page.getByRole('heading', {name:'Gullu', exact:true})).toBeVisible();
+      await page.evaluate(() => {
+        const terms = document.createElement('a');
+        terms.href = '/terms'; terms.target = '_blank'; terms.textContent = 'Read terms';
+        document.body.prepend(terms);
+      });
+      await page.getByRole('link', {name:'Read terms', exact:true}).click();
+      await expect(page).toHaveURL(/\/terms$/);
+      expect(context.pages()).toHaveLength(1);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/gullu\/app$/);
+    } finally {
+      await context.close();
+    }
+  }
+});

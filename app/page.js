@@ -12,12 +12,12 @@ import { liveFeatures } from "../lib/featured-listings";
 import FeaturedBanner from "./opportunities/featured-banner";
 import Link from "next/link";
 import { pageMeta } from "../lib/seo.mjs";
-import { livePractices } from "../lib/website";
+import { practiceProfiles } from "../lib/website";
 import { insights, opportunities } from "../lib/content.mjs";
 import { published, opportunityCard } from "../lib/cms";
 import {retailPromotionCard} from "../lib/retail-mandates.mjs";
 import { collectionItems } from "../lib/property-collection.mjs";
-import { companyContent } from "../lib/editorial";
+import { companyPeople, companyWork } from "../lib/editorial";
 import {
   Arrow,
   LinkButton,
@@ -35,16 +35,15 @@ import Seo from "./seo";
 export const dynamic = "force-dynamic";
 export const metadata = pageMeta("/");
 export default async function Home() {
-  const [copy, layout, launchConfig] = await Promise.all([siteSection("home"), siteSection("home-layout"), siteSection("residences-launch")]);
-  const launch = publicResidences(launchConfig);
-  const [articles, assets, { people, work }, features, priority, leasing] = await Promise.all([
-    published("article"),
-    published("opportunity"),
-    companyContent(),
-    liveFeatures(),
-    featuredProducts(),
-    published(["retail_space","retail_requirement"]),
+  const [copy, layout, launchConfig, articles, assets, people, work, features, priority, leasing, profiles] = await Promise.all([
+    siteSection("home"), siteSection("home-layout"), siteSection("residences-launch"),
+    published("article", 3), published("opportunity"), companyPeople(), companyWork(),
+    liveFeatures(), featuredProducts(), published(["retail_space", "retail_requirement"]), practiceProfiles(),
   ]);
+  const launch = publicResidences(launchConfig);
+  const explorer = profiles.map(({slug, title, line, intro, services, outputs, href}) => ({
+    slug, title, line, intro, services: services.slice(0, 4), outputs: outputs.slice(0, 3), href,
+  }));
   const posts =
     articles === null
       ? insights
@@ -176,7 +175,7 @@ export default async function Home() {
           </div>
           <p>{copy["choose-the-discipline-that-fits-your-brief"]}</p>
         </div>
-        <PracticeExplorer practices={await livePractices()} />
+        <PracticeExplorer practices={explorer} />
       </section>),
 
 

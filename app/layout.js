@@ -13,7 +13,7 @@ import AppFileReader from "./app-file-reader";
 import Navigation from "./navigation";
 import WhatsAppChatLink from "./whatsapp-chat-link";
 import { Arrow } from "./components";
-import { siteSection, livePractices } from "../lib/website";
+import { siteSection, practiceProfiles } from "../lib/website";
 import { publicResidences } from "../lib/residences.mjs";
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -55,7 +55,7 @@ async function AccountLink() {
 }
 
 export default async function Layout({ children }) {
-  const [business, groups, practices, launchConfig] = await Promise.all([businessDetails(), siteSection("navigation"), livePractices(), siteSection("residences-launch")]);
+  const [business, groups, practices, launchConfig] = await Promise.all([businessDetails(), siteSection("navigation"), practiceProfiles(), siteSection("residences-launch")]);
   const residences = publicResidences(launchConfig);
   return (
     <html lang="en">

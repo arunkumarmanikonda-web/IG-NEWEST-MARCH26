@@ -1,13 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { companyContent } from "../../../lib/editorial";
+import { companyPeople } from "../../../lib/editorial";
 import { cmsMetadata } from "../../../lib/cms";
 import { leadershipLinkedIn } from "../../../lib/leadership-links.mjs";
 import { Arrow, Eyebrow, ContactBand } from "../../components";
 export const dynamic = "force-dynamic";
 async function person(params) {
-  return (await companyContent()).people.find((x) => x.slug === params.slug);
+  return (await companyPeople()).find((x) => x.slug === params.slug);
 }
 export async function generateMetadata({ params }) {
   return cmsMetadata(await person(await params));
@@ -25,7 +25,7 @@ function biographySections(body = "") {
   return sections.filter((section) => section.paragraphs.length).map((section, index) => ({ ...section, id: "profile-section-" + index }));
 }
 export default async function Page({ params }) {
-  const { people } = await companyContent();
+  const people = await companyPeople();
   const { slug } = await params;
   const p = people.find((person) => person.slug === slug);
   if (!p) notFound();

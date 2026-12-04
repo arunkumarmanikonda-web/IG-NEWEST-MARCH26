@@ -1,13 +1,13 @@
 import {anonymousServerClient} from "../../../lib/runtime-config";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { companyContent } from "../../../lib/editorial";
+import { companyWork } from "../../../lib/editorial";
 import { cmsMetadata } from "../../../lib/cms";
 import { PageHero, ContactBand } from "../../components";
 import { TextBody } from "../../editorial-components";
 export const dynamic = "force-dynamic";
 async function engagement(params) {
-  return (await companyContent()).work.find((x) => x.slug === params.slug);
+  return (await companyWork()).find((x) => x.slug === params.slug);
 }
 export async function generateMetadata({ params }) {
   return cmsMetadata(await engagement(await params));

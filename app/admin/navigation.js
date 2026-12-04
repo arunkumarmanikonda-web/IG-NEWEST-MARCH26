@@ -8,6 +8,7 @@ export default function AdminNavigation({inApp = false}){
   <div className="nav-brand"><Link href="/admin" aria-label="India Gully management home"><BrandLogo light/></Link><small>MANAGEMENT SUITE</small><button type="button" className="workspace-menu-toggle" aria-expanded={open} aria-controls="workspace-sections" onClick={()=>setOpen(!open)}>{open?'Close menu':'Workspace menu'}</button></div>
   <div className="nav-sections" id="workspace-sections" data-open={open}>
    {groups.map(([title,links])=><div className="nav-group" key={title}><p>{title}</p>{links.filter(([path]) => !inApp || path !== 'payments').map(([path,label])=>{const href='/admin'+(path?'/'+path:'');const active=path?pathname===href||pathname.startsWith(href+'/'):pathname===href;return <Link key={path} href={href} aria-current={active?'page':undefined}>{inApp && path === 'collections' ? 'Invoice and collection status' : label}{active&&<span aria-hidden="true">●</span>}</Link>;})}</div>)}
+   <Link href={inApp ? "/gullu/app" : "/gullu"}>Chat with Gullu</Link>
    <div className="nav-foot">PRIVATE WORKSPACE<small>Practice permissions apply</small></div>
   </div>
  </nav>;

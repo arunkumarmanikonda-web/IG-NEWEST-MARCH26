@@ -37,6 +37,22 @@ export async function GET(request) {
         new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin
       )
         throw new Error("Invalid storage origin");
+      if (request.headers.get("X-India-Gully-Reader") === "1") {
+        // The broker has already checked original-download permission and logged it.
+        // Keep the native reader on the app origin and stream without buffering the file.
+        const file = await fetch(url, {
+          cache: "no-store", redirect: "error", signal: request.signal,
+        });
+        if (!file.ok || !file.body) throw new HttpError("The original could not be opened.", 502);
+        return new Response(file.body, {headers: {
+          "Content-Type": file.headers.get("content-type") || "application/octet-stream",
+          "Content-Disposition": "attachment",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox; default-src 'none'",
+          "X-Robots-Tag": "noindex, nofollow",
+        }});
+      }
       return new Response(null, {
         status: 303,
         headers: {
