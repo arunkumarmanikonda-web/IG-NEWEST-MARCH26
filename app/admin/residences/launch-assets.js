@@ -41,7 +41,7 @@ export default function LaunchAssets({value,edit,media,mediaError,jobs,jobsError
       const request=pendingRequest.current;
       if (mode!=="image") {
         const draft=request.draft || (await post("/api/admin/ai",{
-          practice:"real-estate",kind:"page",brief:"Write launch copy for India Gully Residences. Supply a concise headline and short project introduction within 1800 characters. Suggest a landscape conceptual creative direction within 700 characters. Use only the supplied project facts.",
+          practice:"real-estate",kind:"page",purpose:"residences",brief:"Write launch copy for India Gully Residences. Supply a concise headline and short project introduction within 1800 characters. Suggest a landscape conceptual creative direction within 700 characters. Use only the supplied project facts.",
           facts:publicFacts,sources:source,publicOnly:true,returnDraft:true,
         })).draft;
         request.draft=draft;setProposal(draft);textReady=true;

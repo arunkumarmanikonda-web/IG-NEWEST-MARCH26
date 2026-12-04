@@ -23,3 +23,25 @@ test('AI refusal, truncation, invalid JSON and provider failure cannot produce a
 test('unknown source references and overlength SEO or ad copy are rejected before saving',()=>{
  for(const change of [{claims:[{text:'Unsupported claim',factIds:['F9']}]},{ad_headlines:['x'.repeat(31)]},{ad_descriptions:['x'.repeat(91)]},{seo_title:'x'.repeat(61)},{seo_description:'x'.repeat(161)},{body:''}])assert.throws(()=>checkEditorialDraft({...draft,...change},context));
 });
+
+test('Residences requests only launch fields and retains evidence validation and the saved draft format', async () => {
+ const input = {kind:'page', purpose:'residences', brief:'Draft the project introduction.',
+   facts:'India Gully Residences is our first residential project.', sources:'Approved project introduction', publicOnly:true};
+ const launch = editorialInput(input);
+ const responseDraft = {title:'India Gully Residences', summary:'Our first residential project.',
+   body:'India Gully Residences is our first residential project.', creative_brief:'An abstract brand study.',
+   claims:[{text:'Our first residential project.', factIds:['F1']}], review_questions:[]};
+ const provider = async (_url, request) => {
+   const schema = JSON.parse(request.body).text.format.schema;
+   assert.deepEqual(Object.keys(schema.properties).sort(), Object.keys(responseDraft).sort());
+   assert.deepEqual([...schema.required].sort(), Object.keys(responseDraft).sort());
+   return {ok:true, json:async () => ({status:'completed', output:[{content:[{type:'output_text', text:JSON.stringify(responseDraft)}]}]})};
+ };
+ const {draft:result} = await generateEditorialDraft(config, launch, provider);
+ assert.equal(result.body, responseDraft.body);
+ assert.deepEqual(result.ad_headlines, []);
+ assert.equal(result.seo_title, '');
+ responseDraft.claims[0].factIds = ['F2'];
+ await assert.rejects(generateEditorialDraft(config, launch, provider), /evidence/);
+ assert.equal(editorialInput({...input, kind:'article'}).purpose, undefined);
+});
