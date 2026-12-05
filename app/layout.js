@@ -9,6 +9,7 @@ import "./property-collection.css";
 import "./leadership.css";
 import "./experience.css";
 import Link from "next/link";
+import { AppFooterLink } from "./get-app/install";
 import AppFileReader from "./app-file-reader";
 import Navigation from "./navigation";
 import WhatsAppChatLink from "./whatsapp-chat-link";
@@ -116,6 +117,7 @@ export default async function Layout({ children }) {
               <Link href="/about">About India Gully</Link>
               <Link href="/leadership">Our leadership</Link>
               <Link href="/careers">Careers</Link>
+              <AppFooterLink />
               <Link href="/our-work">Selected work</Link>
               <Link href="/nda">Confidentiality & NDA</Link>
               <Link href="/contact">Contact</Link>

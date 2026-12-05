@@ -1,3 +1,4 @@
+import AppInstall from "./get-app/install";
 import LiveListings from "./live-listings";
 import ResidencesLaunch from "./residences/launch";
 import {publicResidences,residencesHomeLayout} from "../lib/residences.mjs";
@@ -41,6 +42,8 @@ export default async function Home() {
     liveFeatures(), featuredProducts(), published(["retail_space", "retail_requirement"]), practiceProfiles(),
   ]);
   const launch = publicResidences(launchConfig);
+  const homepageOrder = [...layout];
+  homepageOrder.splice(homepageOrder.indexOf("hero") + 1, 0, "mobile-app");
   const explorer = profiles.map(({slug, title, line, intro, services, outputs, href}) => ({
     slug, title, line, intro, services: services.slice(0, 4), outputs: outputs.slice(0, 3), href,
   }));
@@ -59,7 +62,8 @@ export default async function Home() {
   return (
     <main id="main">
       <Seo path="/" />
-      {renderSections(residencesHomeLayout(layout,launch), {
+      {renderSections(residencesHomeLayout(homepageOrder,launch), {
+        "mobile-app": <AppInstall />,
         "residences": <ResidencesLaunch config={launch} />,
         "hero": (<section className="editorial-hero home-editorial">
         <Image
