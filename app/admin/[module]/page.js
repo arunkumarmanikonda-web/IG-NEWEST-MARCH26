@@ -245,6 +245,7 @@ export default async function Module({ params, searchParams }) {
         retailAccounts={retailRooms || []}
         rooms={results[0].data}
         files={results[1].data}
+        userId={profile.id}
         folders={results[2].data}
         grants={results[3].data}
         rules={results[4].data}
