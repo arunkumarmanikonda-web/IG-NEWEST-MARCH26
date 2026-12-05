@@ -15,6 +15,11 @@ begin
  end if;
  p=jsonb_build_object('action','upload_prepare','room_id',room_id,'name','Large-review.pdf','folder','','mime','application/pdf','bytes',8589934592,'download_enabled',false);
  f=public.ig_room_manage(p);
+ perform pg_temp.check_upload(public.ig_room_manage(p || jsonb_build_object('resume_id',f->>'id'))->>'id'=f->>'id','Owner resumes the exact pending upload after reloading');
+ denied=false;
+ begin perform public.ig_room_manage(p || jsonb_build_object('resume_id',f->>'id','name','another.pdf')); exception when insufficient_privilege then denied=true; end;
+ perform pg_temp.check_upload(denied,'A different file cannot reuse the pending reservation');
+
  perform pg_temp.check_upload((f->>'bytes')::bigint=8589934592,'8 GB original metadata accepted');
  perform pg_temp.check_upload(f->>'status'='pending','Upload remains pending until broker validates');
  perform pg_temp.check_upload(not (f->>'download_enabled')::boolean,'Private view-only default preserved');

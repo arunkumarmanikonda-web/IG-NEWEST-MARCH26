@@ -17,6 +17,7 @@ const size = (n) => (n / 1024 / 1024).toFixed(2) + " MB";
 export default function RoomsManager({
   rooms,
   files,
+  userId,
   folders,
   grants,
   rules,
@@ -119,10 +120,10 @@ export default function RoomsManager({
     if (!res.ok) throw new Error(data.error || "Upload failed");
     return data;
   }
-  async function startUpload() {
+  async function startUpload(onlyJob = null) {
     setBusy(true);
     setMessage("");
-    const pending = jobs.filter((j) => progress[j.key]?.state !== "complete");
+    const pending = onlyJob ? [onlyJob] : jobs.filter((j) => progress[j.key]?.state !== "complete");
     let cursor = 0;
     async function worker() {
       while (cursor < pending.length) {
@@ -139,8 +140,13 @@ export default function RoomsManager({
           set("uploading", "Preparing private upload");
           let ready = prepared.current.get(job.key);
           if (!ready) {
+            const existing = files.filter(f => f.status === "pending" && f.created_by === userId &&
+              f.room_id === job.room_id && f.name === job.file.name && f.folder === job.folder &&
+              f.bytes === job.file.size && f.mime === type.mime && f.preview_for === job.preview_for &&
+              f.download_enabled === allowDownloads);
             ready = await uploadCall({
               action: "prepare",
+              ...(existing.length === 1 ? {resume_id: existing[0].id} : {}),
               room_id: job.room_id,
               name: job.file.name,
               folder: job.folder,
@@ -535,10 +541,7 @@ export default function RoomsManager({
                             {progress[j.key]?.state === "error" && (
                               <button
                                 disabled={busy}
-                                onClick={() => {
-                                  setJobs([j]);
-                                  setProgress({});
-                                }}
+                                onClick={() => startUpload(j)}
                               >
                                 Retry this file
                               </button>
@@ -555,7 +558,7 @@ export default function RoomsManager({
                     busy ||
                     jobs.every((j) => progress[j.key]?.state === "complete")
                   }
-                  onClick={startUpload}
+                  onClick={() => startUpload()}
                 >
                   {busy ? "Uploading…" : "Upload / retry remaining files"}
                 </button>

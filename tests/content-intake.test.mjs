@@ -197,3 +197,23 @@ test('account deletion return path survives sign-in without allowing arbitrary r
  assert.equal(portalReturn('/account/privacy?request=erasure'),'/account/privacy?request=erasure');
  assert.equal(portalReturn('/account/privacy?request=erasure&next=/admin'),null);
 });
+
+test('the actual signed upload origin is in the document connection policy for web and mobile', async () => {
+  const {contentSecurityPolicy} = await import('../lib/content-security.mjs');
+  const {directStorageOrigin} = await import('../lib/storage-origin.mjs');
+  for (const project of ['one', 'two']) {
+    const url = 'https://' + project + '.supabase.co';
+    const direct = 'https://' + project + '.storage.supabase.co';
+    assert.equal(directStorageOrigin(url), direct);
+    assert.equal(directStorageOrigin(direct), direct);
+    for (const mobile of [true, false]) {
+      const directives = contentSecurityPolicy('n', {supabaseUrl:url, mobile}).split('; ');
+      const allowed = directives.find(line => line.startsWith('connect-src ')).split(' ');
+      assert.ok(allowed.includes(url));
+      assert.ok(allowed.includes(direct));
+      assert.ok(!allowed.some(source => source.includes('*')));
+      assert.ok(!directives.find(line => line.startsWith('script-src ')).includes(direct));
+    }
+  }
+  assert.equal(directStorageOrigin('https://example.org'), null);
+});
