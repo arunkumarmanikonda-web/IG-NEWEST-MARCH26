@@ -5,3 +5,20 @@ test('Campaign email includes visible and one-click withdrawal without tracking 
 
 import {campaignModuleInstalled} from '../lib/campaign-availability.mjs';
 test('Production campaign access requires an explicit module release and fails closed for malformed flags',()=>{for(const value of [undefined,'false','TRUE','yes','1'])assert.equal(campaignModuleInstalled({VERCEL_ENV:'production',CAMPAIGNS_INSTALLED:value}),false);assert.equal(campaignModuleInstalled({VERCEL_ENV:'production',CAMPAIGNS_INSTALLED:'true'}),true);assert.equal(campaignModuleInstalled({VERCEL_ENV:'preview'}),true);assert.equal(campaignModuleInstalled({VERCEL_ENV:'preview',CAMPAIGNS_INSTALLED:'false'}),false);});
+
+import {csvRecipients,recipientEmails,campaignBriefPath} from '../lib/campaign-audience.mjs';
+test('typed and CSV campaign addresses collapse duplicates across sources and reject malformed rows',()=>{
+ const imported=csvRecipients('\uFEFFCompany,Email Address\r\n"Acme, Inc", One@Example.org\r\nTwo,two@example.org');
+ assert.deepEqual(recipientEmails([...imported,'one@example.org']),['one@example.org','two@example.org']);
+ assert.throws(()=>csvRecipients('name,phone\nOne,123'),/email column/);
+ assert.throws(()=>csvRecipients('company,email\nOne,'),/valid email/);
+ assert.throws(()=>recipientEmails(Array.from({length:501},(_,i)=>i+'@example.org')),/500/);
+});
+test('a listing email attaches the exact published brief and a general campaign carries no attachment',()=>{
+ const job={id,recipient:'demo@example.org',subject:'Listing',body:'Example listing',audience_mode:'selected',listing_id:id,listing_version:7,listing_slug:'test-tower'};
+ const configs={resend:{settings:{}},business:{settings:{}}};
+ const msg=campaignEmail(job,configs,'https://indiagully.com',key);
+ assert.deepEqual(msg.attachments,[{filename:'India-Gully-test-tower-brief.pdf',path:'https://indiagully.com'+campaignBriefPath(id,7)}]);
+ assert.ok(msg.html.includes('Download the project brief'));assert.ok(msg.text.includes(msg.attachments[0].path));assert.ok(msg.text.includes('Unsubscribe:'));
+ assert.equal(campaignEmail({...job,listing_id:null},configs,'https://indiagully.com',key).attachments,undefined);
+});

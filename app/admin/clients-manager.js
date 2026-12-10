@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {portalAction} from '../account/profile';
+import {clientTypes} from '../../lib/campaign-audience.mjs';
 import {practiceOptions} from '../../lib/business.mjs';
 import {engagementServices,clientStages,prepareContactRows} from '../../lib/client-services.mjs';
 
@@ -29,12 +30,13 @@ function ClientForm({record,busy,onSave}) {
  const [rows,setRows]=useState([{...emptyContact(),key:'initial'}]);
  return <form className="workspace-form" aria-label={record?'Edit client':'Create client'} onSubmit={async event=>{
   event.preventDefault();const form=event.currentTarget,f=new FormData(form);
-  const result=await onSave({action:'client_save',id:record?.id,version:record?.version,name:f.get('name'),practice:record?.practice||f.get('practice'),stage:f.get('stage'),reference:f.get('reference'),notes:f.get('notes'),...(!record?{contacts:rows}: {})});
+  const result=await onSave({action:'client_save',id:record?.id,version:record?.version,name:f.get('name'),practice:record?.practice||f.get('practice'),stage:f.get('stage'),client_type:f.get('client_type'),reference:f.get('reference'),notes:f.get('notes'),...(!record?{contacts:rows}: {})});
   if(result&&!record){form.reset();setRows([{...emptyContact(),key:crypto.randomUUID()}]);}
  }}>
   <label>Client / organisation name<input name="name" required minLength={2} maxLength={180} defaultValue={record?.name}/></label>
   <label>Responsible practice<select name="practice" defaultValue={record?.practice||'transaction-advisory'} disabled={!!record}>{practiceOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-  <label>Sales stage<select name="stage" defaultValue={record?.stage||'prospect'}>{clientStages.map(s=><option key={s}>{s}</option>)}</select></label>
+  <label>Client type<select name="client_type" defaultValue={record?.client_type||'Unclassified'}>{['Unclassified',...clientTypes].map(t=><option key={t}>{t}</option>)}</select></label>
+  <label>Sales stage<select name="stage"  defaultValue={record?.stage||'prospect'}>{clientStages.map(s=><option key={s}>{s}</option>)}</select></label>
   <label>Client reference<input name="reference" maxLength={100} defaultValue={record?.reference}/></label>
   <label className="wide">Internal relationship notes<textarea name="notes" maxLength={5000} rows={3} defaultValue={record?.notes}/></label>
   {!record&&<><div className="wide"><h3>Client contacts</h3><p>Add the people you work with at this organisation. Each contact has their own email and telephone number. You can add more contacts now or later.</p></div><ContactRows rows={rows} setRows={setRows} busy={busy}/></>}
@@ -50,12 +52,16 @@ function AddContacts({client,busy,onSave}) {
 
 export default function ClientsManager({clients,contacts,engagements,rooms,roomAdmin}) {
  const router=useRouter(),[selected,setSelected]=useState(clients[0]?.id||''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[search,setSearch]=useState('');
- const client=clients.find(c=>c.id===selected);
+ const [company,setCompany]=useState(''),[practice,setPractice]=useState(''),[type,setType]=useState(''),[stage,setStage]=useState('');
+ const matches=clients.filter(c=>(!company||c.name===company)&&(!practice||c.practice===practice)&&(!type||c.client_type===type)&&(!stage||c.stage===stage)
+   &&[c.name,c.reference,...contacts.filter(t=>t.client_id===c.id).flatMap(t=>[t.name,t.email,t.phone])].some(v=>String(v||'').toLowerCase().includes(search.trim().toLowerCase())));
+ const client=matches.find(c=>c.id===selected);
+ function resetFilters(){setSearch('');setCompany('');setPractice('');setType('');setStage('');}
  async function save(payload){setBusy(true);setMessage('');try{
   if(payload.contacts)payload={...payload,contacts:prepareContactRows(payload.contacts)};
   if(payload.action==='contacts_add'&&!payload.contacts.length)throw new Error('Enter at least one contact name and email address.');
   const result=await portalAction('clients',payload);
-  if(payload.action==='client_save'){setSelected(result.id);setSearch('');}
+  if(payload.action==='client_save'){setSelected(result.id);resetFilters();}
   setMessage(payload.action==='contacts_add'?`${result.added} contact${result.added===1?'':'s'} saved to ${client.name}. Add another contact below at any time.`:payload.action==='contact_save'?'Contact updated.':payload.action==='engagement_save'?'Engagement saved. Report access is managed separately.':'Client saved. All supplied contacts are listed below.');
   router.refresh();return result;
  }catch(e){setMessage(e.message);return null;}finally{setBusy(false);}}
@@ -84,7 +90,13 @@ export default function ClientsManager({clients,contacts,engagements,rooms,roomA
   <p className="client-save-status" role="status" aria-live="polite">{message}</p>
   <details className="enquiry-record" open={!clients.length}><summary>Create a client with multiple contacts</summary><ClientForm busy={busy} onSave={save}/></details>
   <div className="workspace-form"><label>Find a client<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Organisation, contact name, email or phone"/></label>
-  <label>Manage client<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Choose a client</option>{clients.filter(c=>[c.name,c.reference,...contacts.filter(t=>t.client_id===c.id).flatMap(t=>[t.name,t.email,t.phone])].some(v=>String(v||'').toLowerCase().includes(search.toLowerCase()))).map(c=><option key={c.id} value={c.id}>{c.name} · {c.stage}</option>)}</select></label></div>
+  <label>Company<select value={company} onChange={e=>setCompany(e.target.value)}><option value="">All companies</option>{[...new Set(clients.map(c=>c.name))].sort().map(x=><option key={x}>{x}</option>)}</select></label>
+  <label>Practice<select value={practice} onChange={e=>setPractice(e.target.value)}><option value="">All practices</option>{practiceOptions.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+  <label>Client type<select value={type} onChange={e=>setType(e.target.value)}><option value="">All types</option>{['Unclassified',...clientTypes].map(x=><option key={x}>{x}</option>)}</select></label>
+  <label>Sales stage<select value={stage} onChange={e=>setStage(e.target.value)}><option value="">All stages</option>{clientStages.map(x=><option key={x}>{x}</option>)}</select></label>
+  <label>Manage client · {matches.length} matching<select value={client?.id||''} onChange={e=>setSelected(e.target.value)}><option value="">Choose a client</option>{matches.map(c=><option key={c.id} value={c.id}>{c.name} · {c.stage}</option>)}</select></label>
+  {(search||company||practice||type||stage)&&<button type="button" onClick={resetFilters}>Clear filters</button>}</div>
+  {!matches.length&&clients.length>0&&<p>No clients match these filters.</p>}
   {client&&<><h3>{client.name}</h3><details className="enquiry-record"><summary>Client details & sales stage</summary><ClientForm key={client.id+'-'+client.version} record={client} busy={busy} onSave={save}/></details>
    <h3>Contacts & circulation <span className="client-contact-count">{contacts.filter(c=>c.client_id===client.id).length} contacts</span></h3><p>Each email signs in independently. Enabling portal registration does not grant access to reports. No contact receives another contact's email address in circulation notices. Disabling a contact removes its access immediately on the next permission check.</p>
    {contacts.filter(c=>c.client_id===client.id).map(c=><details className="enquiry-record" key={c.id}><summary><strong>{c.name}</strong><span className="client-contact-summary">{c.designation?c.designation+' · ':''}{c.email}{c.phone?' · '+c.phone:''} · {c.active?'Active':'Disabled'}</span></summary>{contactForm(c)}</details>)}
