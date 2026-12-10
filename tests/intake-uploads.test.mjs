@@ -55,16 +55,22 @@ test("Source selection has no imposed MB cap; unsafe formats and empty files sti
     /distinct/,
   );
 });
-test("Large file hashing uses slices and matches SHA256 without reading the whole file", async () => {
+test("Large sources hash in slices under a policy that blocks WebAssembly compilation", async (t) => {
+  // Browsers can expose WebAssembly while rejecting runtime compilation.
+  for (const method of ["compile", "instantiate"]) {
+    t.mock.method(WebAssembly, method, () => { throw new Error("WebAssembly compilation blocked"); });
+  }
   const bytes = Buffer.alloc(13_000_000, 5),
     file = new File([bytes], "large.pdf");
   file.arrayBuffer = () => {
     throw new Error("Whole file read");
   };
+  const progress = [];
   assert.equal(
-    await hashSourceFile(file),
+    await hashSourceFile(file, percent => progress.push(percent)),
     createHash("sha256").update(bytes).digest("hex"),
   );
+  assert.deepEqual(progress, [48, 97, 100]);
 });
 test("Completed source uploads are reused and application requests contain metadata only", async () => {
   const file = new File(["source text"], "notes.txt");

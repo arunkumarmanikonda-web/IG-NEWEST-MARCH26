@@ -77,7 +77,7 @@ export async function POST(request) {
       throw new HttpError(error.message, error.code === "42501" ? 403 : 409);
     if (p.action === "finish" && p.receipt === true) {
       const { id, content_id, room_id, version, media_id } = data;
-      return privateJson({ id, content_id, room_id, version, media_id });
+      return privateJson({ id, content_id, room_id, version, media_id, job_id: p.job_id });
     }
     return privateJson(data);
   } catch (e) {
