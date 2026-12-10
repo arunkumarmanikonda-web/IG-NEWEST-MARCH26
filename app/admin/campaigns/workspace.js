@@ -1,14 +1,14 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {practiceOptions} from '../../../lib/business.mjs';
-import {campaignBriefPath,recipientEmails} from '../../../lib/campaign-audience.mjs';
+import {campaignBriefPath,campaignGreeting,directoryGreetingNames,recipientEmails,selectedGreetingNames} from '../../../lib/campaign-audience.mjs';
 import Recipients from './recipients';
 import DeliveryReport from './delivery-report';
 
 const practices=practiceOptions.filter(([id])=>id!=='corporate');
 const label=id=>practiceOptions.find(([value])=>value===id)?.[1]||id;
-const blank=practice=>({title:'',subject:'',body:'',practice,listing_id:null,listing_version:null,audience_mode:'selected',selected_emails:[]});
+const blank=practice=>({title:'',subject:'',body:'',practice,listing_id:null,listing_version:null,audience_mode:'selected',selected_emails:[],recipient_names:{}});
 
 async function campaignRequest(payload) {
   const response=await fetch('/api/admin/campaigns',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -22,6 +22,8 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
   const [draft,setDraft]=useState(()=>blank('real-estate')),[query,setQuery]=useState(''),[filter,setFilter]=useState('');
   const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[review,setReview]=useState(null);
   const [focused,setFocused]=useState(''),[importing,setImporting]=useState(false);
+  const [previewEmail,setPreviewEmail]=useState('');
+  const directory=useMemo(()=>directoryGreetingNames(contacts),[contacts]);
   const change=patch=>setDraft(d=>({...d,...patch}));
   const options=updates.filter(i=>i.practice===draft.practice && (i.id===draft.listing_id || i.title.toLowerCase().includes(query.trim().toLowerCase())));
   const filtered=campaigns.filter(c=>!filter || c.practice===filter);
@@ -32,6 +34,7 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
     const counts=await campaignRequest({action:'preview',id:campaign.id});
     if(counts.version!==campaign.version)throw new Error('This draft has changed. Reopen it from Saved campaigns to review the latest version.');
     setDraft(campaign);
+    setPreviewEmail(campaign.selected_emails?.[0]||'');
     setReview(counts);
   }
   async function save(event) {
@@ -42,7 +45,7 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
     try {
       const emails=pending?recipientEmails([...draft.selected_emails,...pending.split(/[\s,;]+/)]):draft.selected_emails;
       if(begin&&draft.audience_mode==='selected'&&!emails.length)throw new Error('Add at least one recipient, or choose practice subscribers.');
-      const saved=await campaignRequest({...draft,selected_emails:emails,action:'save'});
+      const saved=await campaignRequest({...draft,selected_emails:emails,recipient_names:draft.audience_mode==='selected'?selectedGreetingNames(emails,draft.recipient_names,directory):{},action:'save'});
       setDraft(saved);setFilter('');setFocused(saved.id);router.refresh();
       if(begin)await preview(saved);
       else setNotice('Draft saved. Choose Begin campaign when you are ready to send.');
@@ -72,7 +75,10 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
     {review?<section aria-labelledby="campaign-review-heading">
       <h3 id="campaign-review-heading" ref={reviewHeading} tabIndex={-1}>Review and send campaign</h3>
       <p>{label(draft.practice)} · {review.eligible} eligible recipient{review.eligible===1?'':'s'}{review.excluded>0?' · '+review.excluded+' excluded by email preferences or delivery restrictions':''}</p>
-      <h4>{draft.subject}</h4><p className="preserve-lines">{draft.body}</p>
+      {draft.audience_mode==='selected'&&draft.selected_emails.length>0&&<label>Preview greeting for<select value={previewEmail} onChange={e=>setPreviewEmail(e.target.value)}>
+        {draft.selected_emails.map(email=><option key={email} value={email}>{email}</option>)}</select></label>}
+      {draft.audience_mode==='subscribers'&&<p>Each subscriber is greeted by their saved name when available.</p>}
+      <h4>{draft.subject}</h4><p>{campaignGreeting(draft.recipient_names?.[previewEmail])}</p><p className="preserve-lines">{draft.body}</p>
       {brief&&<p><strong>PDF attached to each email</strong> · <a href={brief}>Preview project brief (PDF)</a></p>}
       {!review.eligible&&<p>There are no eligible recipients. Edit the recipients or choose a different audience.</p>}
       {review.eligible>review.limit&&<p>Choose up to {review.limit} recipients for this campaign.</p>}
@@ -89,7 +95,7 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
       </form>
     </section>:<><h3>{draft.id?'Edit campaign':'Create a campaign'}</h3>
     <form onSubmit={save}><fieldset className="workspace-form campaign-editor-fields" disabled={busy}>
-      <label>Practice<select value={draft.practice} disabled={!!draft.id} onChange={e=>{setQuery('');setDraft({...blank(e.target.value),audience_mode:draft.audience_mode,selected_emails:draft.selected_emails,...(!draft.listing_id?{title:draft.title,subject:draft.subject,body:draft.body}:{})});}}>{practices.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <label>Practice<select value={draft.practice} disabled={!!draft.id} onChange={e=>{setQuery('');setDraft({...blank(e.target.value),audience_mode:draft.audience_mode,selected_emails:draft.selected_emails,recipient_names:draft.recipient_names,...(!draft.listing_id?{title:draft.title,subject:draft.subject,body:draft.body}:{})});}}>{practices.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       <label>Search published listings<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search this practice"/></label>
       <label className="wide">Listing<select value={draft.listing_id||''} onChange={e=>{
         const item=updates.find(i=>i.id===e.target.value);
@@ -101,7 +107,7 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
       <label>Email subject<input required minLength={2} maxLength={180} value={draft.subject} onChange={e=>change({subject:e.target.value})}/></label>
       <label className="wide">Email message<textarea required rows={6} minLength={20} maxLength={12000} value={draft.body} onChange={e=>change({body:e.target.value})}/></label>
       <label>Audience<select value={draft.audience_mode} onChange={e=>change({audience_mode:e.target.value})}><option value="selected">Choose or add recipients</option><option value="subscribers">All opted-in practice subscribers</option></select></label>
-      {draft.audience_mode==='selected'&&<Recipients key={(draft.id||'new')+'-'+(draft.version||0)} onImporting={setImporting} contacts={contacts} emails={draft.selected_emails} onChange={selected_emails=>change({selected_emails})}/>}
+      {draft.audience_mode==='selected'&&<Recipients key={(draft.id||'new')+'-'+(draft.version||0)} onImporting={setImporting} contacts={contacts} emails={draft.selected_emails} names={draft.recipient_names||{}} directory={directory} onChange={(selected_emails,recipient_names)=>change({selected_emails,recipient_names})}/>}
       <div className="workspace-actions wide">
         <button type="submit" className="primary" value="begin" disabled={busy||importing}>Begin campaign</button>
         <button type="submit" value="save" disabled={busy||importing}>Save draft</button>
