@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {practiceOptions} from '../../../lib/business.mjs';
-import {campaignBriefPath,campaignGreeting,directoryGreetingNames,recipientEmails,selectedGreetingNames} from '../../../lib/campaign-audience.mjs';
+import {campaignBriefPath,campaignGreeting,recipientEmails,selectedGreetingNames} from '../../../lib/campaign-audience.mjs';
 import Recipients from './recipients';
 import DeliveryReport from './delivery-report';
 
@@ -23,7 +23,7 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
   const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[review,setReview]=useState(null);
   const [focused,setFocused]=useState(''),[importing,setImporting]=useState(false);
   const [previewEmail,setPreviewEmail]=useState('');
-  const directory=useMemo(()=>directoryGreetingNames(contacts),[contacts]);
+  const directory=useMemo(()=>new Map(contacts.map(c=>[c.email,c.accountGreeting])),[contacts]);
   const change=patch=>setDraft(d=>({...d,...patch}));
   const options=updates.filter(i=>i.practice===draft.practice && (i.id===draft.listing_id || i.title.toLowerCase().includes(query.trim().toLowerCase())));
   const filtered=campaigns.filter(c=>!filter || c.practice===filter);
