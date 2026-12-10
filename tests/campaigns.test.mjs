@@ -22,3 +22,29 @@ test('a listing email attaches the exact published brief and a general campaign 
  assert.ok(msg.html.includes('Download the project brief'));assert.ok(msg.text.includes(msg.attachments[0].path));assert.ok(msg.text.includes('Unsubscribe:'));
  assert.equal(campaignEmail({...job,listing_id:null},configs,'https://indiagully.com',key).attachments,undefined);
 });
+
+import {campaignGreeting,csvCampaignRecipients,directoryGreetingNames,selectedGreetingNames} from '../lib/campaign-audience.mjs';
+test('staff and CSV names override unambiguous directory matches and preserve neutral greetings',()=>{
+ const directory=directoryGreetingNames([{name:'Amit',email:'CONTACT@example.org'},{name:'Suman',email:'team@example.org'},{name:'Shyam',email:'Team@example.org'}]);
+ const csv=csvCampaignRecipients('email,first name\ncontact@example.org,Dr. Rao\nsecond@example.org,');
+ const names=selectedGreetingNames([...csv.emails,'team@example.org'],csv.names,directory);
+ assert.deepEqual(names,{'contact@example.org':'Dr. Rao','second@example.org':'','team@example.org':''});
+ assert.equal(selectedGreetingNames(['contact@example.org'],{},directory)['contact@example.org'],'Amit');
+ assert.equal(selectedGreetingNames(['contact@example.org'],{'contact@example.org':''},directory)['contact@example.org'],'');
+ assert.throws(()=>csvCampaignRecipients('email,name\nx@example.org,First\nx@example.org,Second'),/two names/);
+ assert.equal(campaignGreeting('श्री अमित'),'Dear श्री अमित,');
+ for (const name of [undefined,'person@example.org','<img src=x>','Unknown','Hi\nBcc']) assert.equal(campaignGreeting(name),'Hello,');
+});
+test('delivery uses the recipient greeting in both formats, presents each paragraph and the brief once',()=>{
+ const cfg={resend:{settings:{}},business:{settings:{}}};
+ const msg=campaignEmail({id,recipient:'me@example.org',recipient_name:'Arun',subject:'The property',
+   body:'Please find the brief attached.\n\nWould you like a site visit?\n\nView the property: https://indiagully.com/opportunities/example',
+   listing_id:id,listing_version:1},cfg,'https://indiagully.com',key);
+ assert.ok(msg.text.startsWith('Dear Arun,\n\nPlease find'));
+ assert.match(msg.html,/>Dear Arun,<\/p>/);
+ assert.equal(msg.html.split(msg.attachments[0].path).length,2);
+ assert.equal(msg.text.split(msg.attachments[0].path).length,2);
+ assert.match(msg.html,/>View the property<\/a>/);
+ assert.ok(msg.html.indexOf('Warm regards,')<msg.html.indexOf('Unsubscribe from these updates'));
+ assert.ok(!msg.html.includes('Or open this link'));
+});
