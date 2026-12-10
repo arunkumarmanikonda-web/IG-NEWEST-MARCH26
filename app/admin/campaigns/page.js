@@ -8,7 +8,7 @@ import {readRegister} from '../../../lib/registers.mjs';
 import Campaigns from './workspace';
 
 export default async function Page() {
-  const {client}=await accountContext();
+  const {client,profile}=await accountContext();
   if (!campaignModuleInstalled()) return <section className="workspace-card"><h2>Campaigns await release approval</h2></section>;
   const [campaigns,listings,contacts,accounts,enabled]=await Promise.all([
     readRegister(()=>client.from('ig_campaigns').select('*'),'created_at'),
@@ -23,5 +23,5 @@ export default async function Page() {
   const updates=listings.data.map(r=>practiceUpdate({...r,practice:r.ig_content.practice,public_data:r})).filter(Boolean);
   const crmEmails=new Set(contacts.data.map(c=>c.email));
   const directory=[...contacts.data,...accounts.data.filter(c=>!crmEmails.has(c.email)).map(c=>({...c,ig_clients:{name:c.company||'Registered client',client_type:'Registered client'}}))].sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email));
-  return <Campaigns campaigns={campaigns.data} updates={updates} contacts={directory} enabled={enabled} searchDrafts={campaignDrafts}/>;
+  return <Campaigns campaigns={campaigns.data} updates={updates} contacts={directory} enabled={enabled} canSend={profile?.roles?.includes('owner')===true} searchDrafts={campaignDrafts}/>;
 }
