@@ -23,7 +23,7 @@ test('a listing email attaches the exact published brief and a general campaign 
  assert.equal(campaignEmail({...job,listing_id:null},configs,'https://indiagully.com',key).attachments,undefined);
 });
 
-import {campaignGreeting,csvCampaignRecipients,directoryGreetingNames,selectedGreetingNames} from '../lib/campaign-audience.mjs';
+import {campaignContactDirectory,campaignGreeting,csvCampaignRecipients,directoryGreetingNames,selectedGreetingNames} from '../lib/campaign-audience.mjs';
 test('staff and CSV names override unambiguous directory matches and preserve neutral greetings',()=>{
  const directory=directoryGreetingNames([{name:'Amit',email:'CONTACT@example.org'},{name:'Suman',email:'team@example.org'},{name:'Shyam',email:'Team@example.org'}]);
  const csv=csvCampaignRecipients('email,first name\ncontact@example.org,Dr. Rao\nsecond@example.org,');
@@ -47,4 +47,15 @@ test('delivery uses the recipient greeting in both formats, presents each paragr
  assert.match(msg.html,/>View the property<\/a>/);
  assert.ok(msg.html.indexOf('Warm regards,')<msg.html.indexOf('Unsubscribe from these updates'));
  assert.ok(!msg.html.includes('Or open this link'));
+});
+
+test('typing an email only uses its verified account name and an ambiguous CRM selection requires a greeting',()=>{
+  const crm=[{id:'other',name:'Other Person',email:'shared@example.org',ig_clients:{name:'Retail Co'}},
+    {id:'known',name:'Amit',email:'crm@example.org',ig_clients:{name:'Office Co'}}];
+  const accounts=[{id:'self',name:'Arun',email:'SHARED@example.org'}];
+  const choices=campaignContactDirectory(crm,accounts);
+  const conflict=choices.find(c=>c.id==='other'), contact=choices.find(c=>c.id==='known');
+  assert.equal(conflict.accountGreeting,'Arun');assert.equal(conflict.contactGreeting,'');assert.ok(conflict.conflictingName);
+  assert.equal(contact.accountGreeting,'');assert.equal(contact.contactGreeting,'Amit');
+  assert.equal(choices.find(c=>c.id==='self').contactGreeting,'Arun');
 });

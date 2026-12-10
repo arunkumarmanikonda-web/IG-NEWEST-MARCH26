@@ -11,6 +11,11 @@ export default function Recipients({contacts,emails,names,directory,onChange,onI
     onChange(merged,{...names,...imported});
     setMessage((merged.length-emails.length)+' added · '+merged.length+' selected');
   }
+  function remove(email) {
+    const remainingNames={...names};
+    delete remainingNames[email];
+    onChange(emails.filter(address=>address!==email),remainingNames);
+  }
   function addTyped() {
     try {add(manual.trim().split(/[\s,;]+/));setManual('');} catch(error){setMessage(error.message);}
   }
@@ -26,13 +31,13 @@ export default function Recipients({contacts,emails,names,directory,onChange,onI
       <label>Search by name, email, company, practice or type<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       <p>{matches.length} matching contacts{matches.length>100?' · showing the first 100. Narrow your search to see more.':''}</p>
       {matches.slice(0,100).map(c=><label className="check" key={c.id}><input type="checkbox" checked={emails.includes(c.email)} onChange={e=>{
-        if(!e.target.checked){onChange(emails.filter(x=>x!==c.email),names);return;}
-        try{add([c.email]);}catch(err){setMessage(err.message);}
-      }}/>{c.name} · {c.ig_clients.name} · {c.email}</label>)}
+        if(!e.target.checked){remove(c.email);return;}
+        try{add([c.email],{[c.email]:names[c.email]??c.contactGreeting??''});}catch(err){setMessage(err.message);}
+      }}/>{c.name} · {c.ig_clients.name} · {c.email}{c.conflictingName?' · Conflicting names on file. Review the greeting.':''}</label>)}
     </details>
     {emails.length>0&&<details className="enquiry-record"><summary>Review names and addresses ({emails.length})</summary>
       {emails.map(email=><div key={email}>
-        <label className="check"><input type="checkbox" checked onChange={()=>onChange(emails.filter(x=>x!==email),names)}/>{email}</label>
+        <label className="check"><input type="checkbox" checked onChange={()=>remove(email)}/>{email}</label>
         <label>Greeting name for {email}<input maxLength={120} value={names[email]??directory.get(email)??''}
           onChange={e=>onChange(emails,{...names,[email]:e.target.value})} placeholder="Optional"/></label>
       </div>)}
