@@ -17,7 +17,7 @@ async function checkReleaseBrief(client,id) {
 
 export async function POST(request) {
   try {
-    const p=await readJson(request,200000);
+    const p=await readJson(request,1500000);
     const c=await mailboxContext();
     if(!campaignModuleInstalled())throw new HttpError('Campaigns are awaiting release approval for this environment.',409);
     if(['activate','resume'].includes(p.action)){

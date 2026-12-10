@@ -23,7 +23,9 @@ do $$declare uid uuid;sid uuid;claims jsonb;original_roles text[];c jsonb;j json
  c=public.ig_campaign_manage(jsonb_build_object('action','activate','id',c->>'id','version',1,'reviewed',true,'audience_count',n));
  perform pg_temp.ok(c->>'status'='active' and exists(select 1 from ig_private.campaign_deliveries where campaign_id=(c->>'id')::uuid),'Approval creates a durable delivery queue');
  perform pg_temp.deny(jsonb_build_object('action','save','id',c->>'id','version',c->'version','title','Changed','subject','Changed','body','This is a changed campaign body','practice','horeca'),'Released copy cannot change behind approval');
+ update public.ig_profiles set display_name='Campaign Subscriber' where id=uid;
  v=public.ig_campaign_runtime(k,'{"action":"claim"}');select x into j from jsonb_array_elements(v)x where x->>'recipient'='akm@indiagully.com';
+ perform pg_temp.ok(j->>'recipient_name'='Campaign Subscriber','Subscriber greetings use the matching active account');
  perform pg_temp.ok(j is not null,'Approved eligible recipient can be leased');
  v=public.ig_campaign_runtime(k,jsonb_build_object('action','prepare','id',j->>'id','lease_token',j->>'lease_token','payload','{"subject":"Frozen first payload"}'::jsonb));
  v=public.ig_campaign_runtime(k,jsonb_build_object('action','prepare','id',j->>'id','lease_token',j->>'lease_token','payload','{"subject":"Changed retry"}'::jsonb));

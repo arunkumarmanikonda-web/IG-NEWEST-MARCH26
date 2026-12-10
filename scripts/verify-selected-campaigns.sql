@@ -16,9 +16,10 @@ begin
  insert into ig_private.email_suppressions(email,reason) values('bounced@example.org','bounce');
  insert into public.ig_consents(user_id,purpose,granted,version,practices) values(owner_uid,'email_marketing',false,'TEST','{}');
  c=public.ig_campaign_manage(jsonb_build_object('action','save','title','Selected test','subject','Fixture sale','body','Campaign draft only for verification.','practice','real-estate',
- 'listing_id',source.id,'listing_version',source.version,'audience_mode','selected','selected_emails',jsonb_build_array('External@example.org','external@example.org','bounced@example.org','akm@indiagully.com')));
+ 'listing_id',source.id,'listing_version',source.version,'audience_mode','selected','recipient_names',jsonb_build_object('external@example.org','Dr. Sharma','unselected@example.org','Other'),'selected_emails',jsonb_build_array('External@example.org','external@example.org','bounced@example.org','akm@indiagully.com')));
  assert c->>'listing_slug'=source.slug and jsonb_array_length(c->'selected_emails')=3;
  assert public.ig_campaign_manage(jsonb_build_object('action','stats','id',c->>'id'))='{}'::jsonb,'A draft must have an empty delivery report';
+ assert c->'recipient_names'='{"external@example.org":"Dr. Sharma"}'::jsonb,'Persist names only for selected addresses';
  pr=public.ig_campaign_manage(jsonb_build_object('action','preview','id',c->>'id'));assert (pr->>'eligible')::int=1 and (pr->>'excluded')::int=2;
  begin
   perform public.ig_campaign_manage(jsonb_build_object('action','activate','id',c->>'id','version',1,'audience_count',1,'reviewed',true,'audience_key',pr->>'audience_key'));
@@ -27,6 +28,7 @@ begin
  c=public.ig_campaign_manage(jsonb_build_object('action','activate','id',c->>'id','version',1,'audience_count',1,'reviewed',true,'permission_confirmed',true,'audience_key',pr->>'audience_key'));
  assert public.ig_campaign_manage(jsonb_build_object('action','stats','id',c->>'id'))='{"queued":1}'::jsonb,'The report must count the queued recipient';
  select j into ticket from jsonb_array_elements(public.ig_campaign_runtime(k,'{"action":"claim"}')) j where j->>'recipient'='external@example.org';
+ assert ticket->>'recipient_name'='Dr. Sharma' and not (ticket ? 'recipient_names'),'Only the intended recipient greeting belongs in a delivery job';
  assert ticket->>'listing_id'=source.id::text and ticket->>'listing_version'=source.version::text and ticket is not null,'External job missing its listing brief';
  frozen=public.ig_campaign_runtime(k,jsonb_build_object('action','prepare','id',ticket->>'id','lease_token',ticket->>'lease_token','payload','{"subject":"Fixture"}'::jsonb));
  assert frozen->>'subject'='Fixture';
