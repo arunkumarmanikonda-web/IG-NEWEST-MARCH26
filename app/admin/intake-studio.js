@@ -406,9 +406,9 @@ export default function IntakeStudio({
         </p>
         {workspace && !busy && (
           <p>
-            {workspace.job_id ? "Your listing is ready for editorial review." : "Your files are saved. Resume generation here to fill the listing."}{" "}
-            <Link href={"/admin/content/" + workspace.content_id}>
-              {workspace.job_id ? "Review the listing →" : "View the saved record →"}
+            {workspace.job_id ? "Your listing is ready for editorial review." : "Your private draft record is saved. Reopen it to check which sources have uploaded and continue."}{" "}
+            <Link href={"/admin/content/" + workspace.content_id + (workspace.job_id ? "" : "?generate=1")}>
+              {workspace.job_id ? "Review the listing →" : "Reopen draft →"}
             </Link>
           </p>
         )}
