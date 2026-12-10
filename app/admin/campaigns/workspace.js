@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {practiceOptions} from '../../../lib/business.mjs';
 import {campaignBriefPath,recipientEmails} from '../../../lib/campaign-audience.mjs';
 import Recipients from './recipients';
+import DeliveryReport from './delivery-report';
 
 const practices=practiceOptions.filter(([id])=>id!=='corporate');
 const label=id=>practiceOptions.find(([value])=>value===id)?.[1]||id;
@@ -19,7 +20,7 @@ async function campaignRequest(payload) {
 export default function Campaigns({campaigns,enabled,canSend,searchDrafts,updates,contacts}) {
   const router=useRouter();
   const [draft,setDraft]=useState(()=>blank('real-estate')),[query,setQuery]=useState(''),[filter,setFilter]=useState('');
-  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[review,setReview]=useState(null),[stats,setStats]=useState({});
+  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[review,setReview]=useState(null);
   const [focused,setFocused]=useState(''),[importing,setImporting]=useState(false);
   const change=patch=>setDraft(d=>({...d,...patch}));
   const options=updates.filter(i=>i.practice===draft.practice && (i.id===draft.listing_id || i.title.toLowerCase().includes(query.trim().toLowerCase())));
@@ -52,15 +53,12 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
     try{
       if(payload.action==='preview'){await preview(campaign);return;}
       const data=await campaignRequest(payload);
-      if(payload.action==='stats')setStats(last=>({...last,[payload.id]:data}));
-      else {
-        setFocused(data.id);
-        if(payload.action==='activate'){
-          setReview(null);setFilter('');setDraft(blank(data.practice));
-          setNotice('Campaign queued for '+payload.audience_count+' recipient'+(payload.audience_count===1?'':'s')+'. Open Delivery report to check progress.');
-        }else setNotice('Campaign '+data.status+'.');
-        router.refresh();
-      }
+      setFocused(data.id);
+      if(payload.action==='activate'){
+        setReview(null);setFilter('');setDraft(blank(data.practice));
+        setNotice('Campaign queued for '+payload.audience_count+' recipient'+(payload.audience_count===1?'':'s')+'. Open Delivery report to check progress.');
+      }else setNotice('Campaign '+data.status+'.');
+      router.refresh();
     }catch(err){setNotice(err.message);router.refresh();}finally{setBusy(false);}
   }
   function edit(c) {
@@ -122,9 +120,8 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
           {attachment&&<p>Attachment · <a href={attachment}>Project brief (PDF)</a></p>}
           <p>{c.audience_mode==='selected'?c.selected_emails.length+' selected addresses':'Practice subscribers'} · Revision {c.version}</p>
           <div className="workspace-actions">{c.status==='draft'&&<><button className="primary" disabled={busy||importing} onClick={()=>post({action:'preview'},c)}>Begin campaign</button><button disabled={busy||importing} onClick={()=>edit(c)}>Edit draft</button></>}
-            <button disabled={busy} onClick={()=>post({action:'stats',id:c.id})}>Delivery report</button>
             {['active','paused'].includes(c.status)&&<button disabled={busy||(c.status==='paused'&&!enabled)} onClick={()=>post({action:c.status==='active'?'pause':'resume',id:c.id,version:c.version})}>{c.status==='active'?'Pause':'Resume'}</button>}</div>
-          {stats[c.id]&&<p>{Object.entries(stats[c.id]).map(([k,v])=>k+' '+v).join(' · ')||'No delivery jobs'}</p>}
+          {focused===c.id&&<DeliveryReport campaign={c} request={campaignRequest} disabled={busy}/>}
         </details>;
       })}
     </section>
