@@ -2,7 +2,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {practiceOptions} from '../../../lib/business.mjs';
-import {campaignBriefPath,campaignGreeting,recipientEmails,selectedGreetingNames} from '../../../lib/campaign-audience.mjs';
+import {campaignBriefPath,recipientEmails,selectedGreetingNames} from '../../../lib/campaign-audience.mjs';
+import {campaignLetter,campaignParagraphs} from '../../../lib/campaign-letter.mjs';
 import Recipients from './recipients';
 import DeliveryReport from './delivery-report';
 
@@ -28,6 +29,7 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
   const options=updates.filter(i=>i.practice===draft.practice && (i.id===draft.listing_id || i.title.toLowerCase().includes(query.trim().toLowerCase())));
   const filtered=campaigns.filter(c=>!filter || c.practice===filter);
   const brief=campaignBriefPath(draft.listing_id,draft.listing_version);
+  const previewLetter=review && campaignLetter({...draft,recipient_name:draft.recipient_names?.[previewEmail]});
   const reviewHeading=useRef(null);
   useEffect(()=>{if(review)reviewHeading.current?.focus();},[review]);
   async function preview(campaign) {
@@ -78,7 +80,7 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
       {draft.audience_mode==='selected'&&draft.selected_emails.length>0&&<label>Preview greeting for<select value={previewEmail} onChange={e=>setPreviewEmail(e.target.value)}>
         {draft.selected_emails.map(email=><option key={email} value={email}>{email}</option>)}</select></label>}
       {draft.audience_mode==='subscribers'&&<p>Each subscriber is greeted by their saved name when available.</p>}
-      <h4>{draft.subject}</h4><p>{campaignGreeting(draft.recipient_names?.[previewEmail])}</p><p className="preserve-lines">{draft.body}</p>
+      <div role="region" aria-label="Campaign email preview" style={{maxWidth:600,margin:"16px 0",border:"1px solid #ddd"}} dangerouslySetInnerHTML={{__html:previewLetter.html}}/>
       {brief&&<p><strong>PDF attached to each email</strong> · <a href={brief}>Preview project brief (PDF)</a></p>}
       {!review.eligible&&<p>There are no eligible recipients. Edit the recipients or choose a different audience.</p>}
       {review.eligible>review.limit&&<p>Choose up to {review.limit} recipients for this campaign.</p>}
@@ -122,7 +124,7 @@ export default function Campaigns({campaigns,enabled,canSend,searchDrafts,update
         const attachment=campaignBriefPath(c.listing_id,c.listing_version);
         return <details className="enquiry-record" key={c.id} open={focused===c.id}>
           <summary onClick={e=>{e.preventDefault();setFocused(focused===c.id?'':c.id);}}>{c.title} · {label(c.practice)} · {c.status}</summary>
-          <p><strong>{c.subject}</strong></p><p className="preserve-lines">{c.body}</p>
+          <p><strong>{c.subject}</strong></p>{campaignParagraphs(c.body).map((p,i)=><p key={i} style={{whiteSpace:"pre-line",margin:"0 0 12px",textAlign:"left"}}>{p}</p>)}
           {attachment&&<p>Attachment · <a href={attachment}>Project brief (PDF)</a></p>}
           <p>{c.audience_mode==='selected'?c.selected_emails.length+' selected addresses':'Practice subscribers'} · Revision {c.version}</p>
           <div className="workspace-actions">{c.status==='draft'&&<><button className="primary" disabled={busy||importing} onClick={()=>post({action:'preview'},c)}>Begin campaign</button><button disabled={busy||importing} onClick={()=>edit(c)}>Edit draft</button></>}
