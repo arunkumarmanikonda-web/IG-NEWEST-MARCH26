@@ -59,3 +59,18 @@ test('typing an email only uses its verified account name and an ambiguous CRM s
   assert.equal(contact.accountGreeting,'');assert.equal(contact.contactGreeting,'Amit');
   assert.equal(choices.find(c=>c.id==='self').contactGreeting,'Arun');
 });
+
+import {campaignLetter, campaignParagraphs} from '../lib/campaign-letter.mjs';
+test('staff previews and outgoing mail share the letter and keep pasted line breaks in both formats',()=>{
+  const body = '  First line.\r\nSecond line.\r\n \t\r\n\r\nA & B.\u2029Details <pending>.\n\n  ';
+  assert.deepEqual(campaignParagraphs(body),['First line.\nSecond line.','A & B.','Details <pending>.']);
+  const job = {id, recipient:'me@example.org', recipient_name:'Arun', subject:'Update', body, listing_id:id, listing_version:1};
+  const preview = campaignLetter(job);
+  const sent = campaignEmail(job,{resend:{settings:{}},business:{settings:{}}},'https://indiagully.com',key);
+  assert.ok(sent.html.includes(preview.html));
+  assert.match(preview.html,/First line\.<br>Second line\./);
+  assert.match(preview.html,/A &amp; B\./);
+  assert.match(preview.html,/Details &lt;pending&gt;\./);
+  assert.ok(sent.text.startsWith('Dear Arun,\n\nFirst line.\nSecond line.\n\nA & B.\n\nDetails <pending>.\n\nWarm regards,\nTeam India Gully\n\nDownload'));
+  assert.doesNotMatch(sent.text,/\n{3,}/);
+});
