@@ -892,3 +892,5 @@
 .site-editor-row summary { cursor: pointer; font-weight: 600; }
 .site-editor-row[open] summary { margin-bottom: 1rem; }
 .site-editor-form .workspace-actions { margin: .8rem 0; gap: .65rem; }
+
+.campaign-editor-fields { margin: 0; border: 0; padding: 0; min-width: 0; }
