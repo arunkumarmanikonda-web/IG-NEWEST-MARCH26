@@ -894,3 +894,10 @@
 .site-editor-form .workspace-actions { margin: .8rem 0; gap: .65rem; }
 
 .campaign-editor-fields { margin: 0; border: 0; padding: 0; min-width: 0; }
+
+.campaign-delivery { margin-block-start: .75rem; }
+.campaign-delivery section:not([hidden]) { margin-block-start: .75rem; padding: 1rem; border: 1px solid currentColor; }
+.campaign-delivery h4 { margin: 0; }
+.campaign-delivery dl { max-width: 26rem; }
+.campaign-delivery dl > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .25rem; }
+.campaign-delivery dd { margin: 0; font-variant-numeric: tabular-nums; }
