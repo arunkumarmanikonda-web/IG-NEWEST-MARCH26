@@ -10,6 +10,8 @@ import "./leadership.css";
 import "./experience.css";
 import Link from "next/link";
 import { AppFooterLink } from "./get-app/install";
+import TrafficMeasurement from "./traffic-measurement";
+import "./traffic-choice.css";
 import AppFileReader from "./app-file-reader";
 import Navigation from "./navigation";
 import WhatsAppChatLink from "./whatsapp-chat-link";
@@ -76,6 +78,7 @@ export default async function Layout({ children }) {
           </nav>
         </div>
         <Navigation whatsAppLink={<WhatsAppChatLink />} groups={groups} residences={residences ? { href: residences.href, name: residences.name } : null} practices={practices.map(({ slug, title, href }) => ({ slug, title, href }))} />
+        {process.env.VERCEL_ENV==="production" && <TrafficMeasurement/>}
         {children}
         <AppFileReader />
         <footer className="site-footer">

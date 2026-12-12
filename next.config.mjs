@@ -22,6 +22,9 @@ export default {
   },
   async redirects() {
     return [
+      { source: "/portal", destination: "/login", permanent: true },
+      { source: "/compare", destination: "/shortlist", permanent: true },
+      { source: "/legal/terms", destination: "/terms", permanent: true },
       { source: "/works", destination: "/our-work", permanent: true },
       { source: "/services", destination: "/practices", permanent: true },
       { source: "/listings", destination: "/opportunities", permanent: true },
