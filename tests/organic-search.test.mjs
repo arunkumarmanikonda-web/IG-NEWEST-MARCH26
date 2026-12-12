@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {applyOrganicCopy,sectionAlternative,detailSchema,practiceResources,publicCandidate} from "../lib/organic-search.mjs";
+import {applyOrganicCopy,qualifiedMetadata,sectionAlternative,detailSchema,practiceResources,publicCandidate} from "../lib/organic-search.mjs";
 import {trafficPage} from "../lib/traffic.mjs";
 
 const office = {slug:"example-space",kind:"retail_space",title:"Fitted office",published_at:"2026-11-16T10:00:00Z",
@@ -54,4 +54,16 @@ test("a section test respects subsequent edits and canonical URLs",()=>{
   assert.equal(result.title,copy.title);
   assert.equal(sectionAlternative({...meta,title:"Revised"},"/projects",[copy]).title,"Revised");
   assert.equal(sectionAlternative(meta,"/horeca",[copy]),meta);
+});
+
+test("portfolio wording stays qualified without repeating the disclaimer",()=>{
+  const item={...office,kind:"opportunity",public_data:{reference:"Portfolio reference"}};
+  const selected={...item,seo_description:"Review this portfolio reference and explore comparable assets."};
+  const meta={title:"Tower | Portfolio reference",description:"Portfolio reference. Record retained for reference."};
+  const result=qualifiedMetadata(meta,item,selected);
+  assert.equal(result.description,selected.seo_description);
+  assert.equal(result.title,meta.title);
+  assert.equal(result.openGraph.description,result.description);
+  assert.equal(qualifiedMetadata(meta,item,{...selected,seo_description:"Explore the tower."}),meta);
+  assert.equal(qualifiedMetadata(meta,item,{...selected,public_data:{...item.public_data,listing_status:"sold"}}),meta);
 });
