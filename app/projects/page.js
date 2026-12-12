@@ -1,8 +1,10 @@
+import {sectionMetadata} from "../../lib/organic-server";
+import PracticeResources from "../practice-resources";
 import { siteSection } from "../../lib/website";
 import { pageMeta } from "../../lib/seo.mjs";
 import Seo from "../seo";
 import { PageHero, Eyebrow, ContactBand, LinkButton } from "../components";
-export const metadata = pageMeta("/projects");
+export function generateMetadata(){return sectionMetadata("/projects",pageMeta("/projects"));}
 
 export default async function Projects() {
   const copy = await siteSection("projects");
@@ -76,6 +78,7 @@ export default async function Projects() {
         </div>
         <p className="fine-note">{copy["detailed-design-engineering-statutory-submissions-certifications-and"]}</p>
       </section>
+      <PracticeResources topic="hospitality"/>
       <ContactBand
         title={copy["title-where-is-your-project-today"]}
         interest="Hospitality project"

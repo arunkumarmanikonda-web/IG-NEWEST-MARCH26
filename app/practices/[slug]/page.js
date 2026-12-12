@@ -1,3 +1,4 @@
+import PracticeResources from "../../practice-resources";
 import { siteSection } from "../../../lib/website";
 import { pageMeta } from "../../../lib/seo.mjs";
 import { cmsMetadata } from "../../../lib/cms";
@@ -81,6 +82,7 @@ export default async function Practice({ params }) {
           <p className="fine-note">{copy["specialist-legal-tax-audit-and-technical-opinions"]}</p>
         )}
       </section>
+      <PracticeResources topic={p.slug}/>
       <ContactBand interest={p.title} />
     </main>
   );

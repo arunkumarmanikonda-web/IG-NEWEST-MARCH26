@@ -1,10 +1,12 @@
+import OrganicDetail from "../../organic-detail";
+import {organicMetadata} from "../../../lib/organic-server";
 import { anonymousServerClient } from "../../../lib/runtime-config";
 import { featureId } from "../../../lib/feature-referral.mjs";
 import { opportunityContexts } from "../../../lib/taxonomy.mjs";
 import { propertyEditorial } from "../../../lib/property-editorial.mjs";
 import { pageMeta } from "../../../lib/seo.mjs";
 import Seo from "../../seo";
-import { published, cmsMetadata } from "../../../lib/cms";
+import { published } from "../../../lib/cms";
 import PropertyDetail from "../../property-detail";
 import { listingLifecycle } from "../../../lib/listing-lifecycle.mjs";
 export const dynamic = "force-dynamic";
@@ -20,7 +22,7 @@ export async function generateMetadata({ params }) {
   const records = await published("opportunity");
   return records === null
     ? pageMeta("/opportunities/" + slug)
-    : cmsMetadata(records.find((x) => x.slug === slug));
+    : organicMetadata(records.find((x) => x.slug === slug));
 }
 export default async function Opportunity({ params, searchParams }) {
   const { slug } = await params;
@@ -37,14 +39,14 @@ export default async function Opportunity({ params, searchParams }) {
     const feature = active?.data?.some(row => row.id === incomingFeature && row.content_id === item.id)
       ? incomingFeature : null;
     return (
-      <PropertyDetail
+      <><OrganicDetail item={item}/><PropertyDetail
         item={item}
         feature={feature}
         hasRoom={room.data?.includes(slug) === true}
         related={records
           .filter((x) => x.slug !== slug && x.public_data.image && listingLifecycle(x).isAvailable)
           .slice(0, 2)}
-      />
+      /></>
     );
   }
   const fallback = opportunities.map((x) => ({

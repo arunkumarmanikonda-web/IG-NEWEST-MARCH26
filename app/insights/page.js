@@ -1,3 +1,4 @@
+import {sectionMetadata} from "../../lib/organic-server";
 import Link from "next/link";
 import {articlePractice,readingMinutes} from "../../lib/customer-experience.mjs";
 import Image from "next/image";
@@ -11,7 +12,7 @@ import { PerspectiveDate } from "./perspective-date";
 import "./perspectives.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta("/insights");
+export function generateMetadata(){return sectionMetadata("/insights",pageMeta("/insights"));}
 const PAGE_SIZE = 12;
 const parameter = value => typeof value === "string" ? value.slice(0, 200).trim() : "";
 

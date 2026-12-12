@@ -1,3 +1,4 @@
+import {sectionMetadata} from "../../lib/organic-server";
 import { liveFeatures } from "../../lib/featured-listings";
 import LiveListings from "../live-listings";
 import { listingRevision } from "../../lib/listing-revision.mjs";
@@ -11,7 +12,7 @@ import { Arrow, Eyebrow, ContactBand } from "../components";
 import Explorer from "./explorer";
 import { published, opportunityCard } from "../../lib/cms";
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta("/opportunities");
+export function generateMetadata(){return sectionMetadata("/opportunities",pageMeta("/opportunities"));}
 export default async function Opportunities({ searchParams }) {
   const copy = await siteSection("opportunities");
   const [records, params, features] = await Promise.all([

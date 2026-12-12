@@ -32,7 +32,9 @@ export default function TrafficMeasurement() {
     if(!available || !page || choice!=='on' || signalOff()){last.current=null;return;}
     function send(event,channel,entry=false) {
       if(signalOff() || storage('localStorage','getItem',preference)!=='on') return;
-      fetch('/api/traffic',{method:'POST',credentials:'omit',referrerPolicy:'strict-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({page,event,channel,entry,consent:true})}).catch(()=>{});
+      const test = document.querySelector('script[data-organic-page]')?.dataset.organicPage === path;
+      const measured = test ? trafficPage(path,true) : page;
+      fetch('/api/traffic',{method:'POST',credentials:'omit',referrerPolicy:'strict-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({page:measured,event,channel,entry,consent:true})}).catch(()=>{});
     }
     function view() {
       if(document.visibilityState!=='visible' || last.current===path) return;
