@@ -1,10 +1,12 @@
+import {sectionMetadata} from "../../lib/organic-server";
 import Link from "next/link";
 import {published} from "../../lib/cms";
 import {PageHero,LinkButton} from "../components";
 import MandateBoard from "./board";
 import {retailCard} from "../../lib/retail-mandates.mjs";
 import "./retail.css";
-export const metadata={alternates:{canonical:"/retail-leasing"},title:"Retail leasing mandates",description:"Explore promoter spaces, unit availability and published brand expansion requirements."};
+const defaults={alternates:{canonical:"/retail-leasing"},title:"Retail leasing mandates",description:"Explore promoter spaces, unit availability and published brand expansion requirements."};
+export function generateMetadata(){return sectionMetadata("/retail-leasing",defaults);}
 export const dynamic="force-dynamic";
 export default async function RetailLeasing({searchParams}){
  const side=(await searchParams)?.side==="requirements"?"retail_requirement":"retail_space";

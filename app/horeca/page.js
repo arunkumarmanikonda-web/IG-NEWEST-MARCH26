@@ -1,3 +1,4 @@
+import {sectionMetadata} from "../../lib/organic-server";
 import AdvertisingEvent from "../advertising-event";
 import { siteSection } from "../../lib/website";
 import AdviserContacts from '../adviser-contacts';
@@ -14,7 +15,7 @@ import {pageMeta} from '../../lib/seo.mjs';
 import Seo from '../seo';
 import Link from 'next/link';
 import {PageHero,Eyebrow,Arrow,ContactBand,LinkButton} from '../components';
-export const metadata=pageMeta('/horeca');
+export function generateMetadata(){return sectionMetadata("/horeca",pageMeta("/horeca"));}
 
 export default async function Horeca({searchParams}){
   const params=await searchParams;

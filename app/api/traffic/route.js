@@ -10,7 +10,7 @@ export async function POST(request) {
     headers.get('sec-gpc')==='1' || headers.get('dnt')==='1' || /bot\b|crawler|spider|headless|IndiaGullyApp\//i.test(headers.get('user-agent') || ''))return empty();
   try {
     const p=await readJson(request,640);
-    if(p.consent!==true || trafficPage(p.page)!==p.page || !p.page || !channels.includes(p.channel) ||
+    if(p.consent!==true || trafficPage(p.page,true)!==p.page || !p.page || !channels.includes(p.channel) ||
       !['view','phone','email','whatsapp','contact'].includes(p.event) || typeof p.entry!=='boolean' || (p.entry && p.event!=='view'))throw new HttpError('Invalid measurement.');
     const secret=process.env.ENQUIRY_INGEST_SECRET;
     if(!secret)throw new HttpError('Measurement unavailable.',503);

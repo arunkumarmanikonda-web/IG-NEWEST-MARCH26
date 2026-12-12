@@ -1,3 +1,4 @@
+import OrganicPanel from './organic-panel';
 import Link from 'next/link';
 import {accountContext} from '../../../lib/supabase/server';
 import {dayLabel,dayOffset,dateRange,number,completeTotal,searchStats} from '../../../lib/traffic-report.mjs';
@@ -25,7 +26,9 @@ function Trend({rows,field,label}) {
 export default async function Traffic({searchParams}) {
   const requested=Number((await searchParams)?.days),span=[7,28,90].includes(requested)?requested:7;
   const {client,staffVerified,policiesAccepted}=await accountContext();
-  const {data,error}=staffVerified&&policiesAccepted?await client.rpc('ig_traffic_report',{span}):{error:true};
+  const [{data,error},organic]=staffVerified&&policiesAccepted?await Promise.all([
+    client.rpc('ig_traffic_report',{span}),client.rpc('ig_organic_report')
+  ]):[{error:true},{}];
   if(error||!data)return <section className="workspace-card"><h2>Traffic &amp; search performance</h2><p role="alert">The report is unavailable. Check your staff access or reload the page.</p></section>;
   const days=data.days, today=days.at(-1), end=dayOffset(data.today,-1);
   const current=days.slice(span,-1),previous=days.slice(0,span);
@@ -50,6 +53,7 @@ export default async function Traffic({searchParams}) {
     {firstRecentScan&&<p className="traffic-alert">Google figures have not refreshed since {dayLabel(searchEnd)}.</p>}
     <div className="traffic-grid"><Stat label="Search clicks" value={sc.clicks} previous={prior.clicks}/><Stat label="Impressions" value={sc.impressions} previous={prior.impressions}/><Stat label="Click-through rate" value={sc.ctr} previous={prior.ctr} decimals={1} suffix="%"/><Stat label="Average position" value={sc.position} previous={prior.position} decimals={1}/></div>
     {latest.length>0&&<Trend rows={latest} field="clicks" label="Daily Google search clicks"/>}</section>
+    <OrganicPanel data={organic.data} today={data.today}/>
     <section className="workspace-card"><h3>Where visitors came from</h3><Mix rows={data.channels}/><p>Paid search includes tagged paid-search arrivals. Spend, ad impressions and cost per lead are available in the advertising account. <a href="https://ads.google.com/">Google Ads</a></p></section>
     <section className="workspace-card"><h3>Public pages and sections</h3><Mix rows={data.pages} byPage/><p>Featured listing banners recorded {number(data.featured.impressions)} impressions and {number(data.featured.opens)} opens in this period.</p></section>
     <section className="workspace-card"><h3>Automated publication impact</h3><p>{data.schedule?.enabled?'Perspectives runs every '+data.schedule.cadence_days+' days. Next scheduled attempt '+formatTime(data.schedule.next_at)+' IST.':'Automatic Perspectives publication is paused.'} <Link href="/admin/intelligence">Open publication history</Link></p>
