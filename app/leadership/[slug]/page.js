@@ -1,8 +1,9 @@
+import OrganicDetail from "../../organic-detail";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { companyPeople } from "../../../lib/editorial";
-import { cmsMetadata } from "../../../lib/cms";
+import { organicMetadata } from "../../../lib/organic-server";
 import { leadershipLinkedIn } from "../../../lib/leadership-links.mjs";
 import { Arrow, Eyebrow, ContactBand } from "../../components";
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ async function person(params) {
   return (await companyPeople()).find((x) => x.slug === params.slug);
 }
 export async function generateMetadata({ params }) {
-  return cmsMetadata(await person(await params));
+  return organicMetadata(await person(await params));
 }
 function biographySections(body = "") {
   const sections = [{ title: "Profile overview", paragraphs: [] }];
@@ -36,6 +37,7 @@ export default async function Page({ params }) {
   const linkedInHref = leadershipLinkedIn[slug];
   return (
     <main id="main" className="leadership-profile">
+      {p && <OrganicDetail item={p}/>}
       <div className="profile-breadcrumb profile-container">
         <Link href="/leadership" className="breadcrumb">← Our leadership</Link>
         <span>India Gully / {p.title}</span>

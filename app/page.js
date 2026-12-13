@@ -1,3 +1,4 @@
+import {sectionMetadata} from "../lib/organic-server";
 import AppInstall from "./get-app/install";
 import LiveListings from "./live-listings";
 import ResidencesLaunch from "./residences/launch";
@@ -34,7 +35,7 @@ import {
 } from "./editorial-components";
 import Seo from "./seo";
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta("/");
+export function generateMetadata(){return sectionMetadata("/",pageMeta("/"));}
 export default async function Home() {
   const [copy, layout, launchConfig, articles, assets, people, work, features, priority, leasing, profiles] = await Promise.all([
     siteSection("home"), siteSection("home-layout"), siteSection("residences-launch"),

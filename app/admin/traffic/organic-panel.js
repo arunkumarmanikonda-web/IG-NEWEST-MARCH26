@@ -1,3 +1,4 @@
+import Inventory from "./organic-inventory";
 import Link from "next/link";
 import {dayLabel,dayOffset,dateRange,number} from "../../../lib/traffic-report.mjs";
 import OrganicControl from "./organic-control";
@@ -35,15 +36,16 @@ function Result({row:r,manage,enabled,today}) {
 }
 
 export default function OrganicPanel({data,today}) {
-  if (!data) return <section className="workspace-card"><h3>Organic search tests</h3>
+  if (!data) return <section className="workspace-card"><h3>Organic search</h3>
     <p className="traffic-alert">The test history is unavailable. The rest of the traffic report is still available.</p></section>;
   const running=data.tests.filter(r=>r.status==="testing" && r.current_revision).length;
   return <section id="organic-search" className="workspace-card organic-panel">
-    <header><div><h3>Organic search tests</h3><strong>{data.enabled?running+" running · Daily check at 10:15 am IST":"Paused · Original wording in use"}</strong></div>
+    <header><div><h3>Organic search</h3><strong>{data.enabled?running+" running · Daily check at 10:15 am IST":"Paused · Original wording in use"}</strong></div>
       {data.can_manage && <OrganicControl operation={data.enabled?"pause":"resume"}/>}</header>
     <p>Page data through {dayLabel(data.through_day)} · {data.last_run?"Last check "+ist(data.last_run)+" IST":"Awaiting first check"}</p>
+    {data.inventory && <Inventory rows={data.inventory} through={data.through_day}/>}
     <details><summary>How the engine decides</summary>
-      <p>Up to three published pages at a time qualify with at least 80 impressions, an average position of 4 to 20 and a click-through rate below 2%. The engine tests one title or description change per page revision.</p>
+      <p>Publishing adds a page automatically. Every eligible version can enter a test once it has been public for 21 complete days and has a fresh 28-day Google report with at least 80 impressions, an average position of 4 to 20 and a click-through rate below 2%. The engine tests one title or description change per page revision.</p>
       <p>After seven full days for discovery, the engine compares a new 28-day Google report with the baseline. It retains a change only if clicks rise by at least three, the click-through rate improves by more than 20%, the difference clears a two-proportion threshold and average position holds within two places or improves. Insufficient results restore the original wording.</p>
       <p>Google chooses what to display. Other changes can influence the results. Contact clicks count actions by visitors who opt in. Confirmed enquiries appear separately in the site totals.</p>
     </details>
