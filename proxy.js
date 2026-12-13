@@ -45,7 +45,7 @@ export async function proxy(request) {
   let response = next();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
     key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (privatePath && url && key) {
+  if ((privatePath || path.startsWith('/insights/')) && url && key) {
     const client = createServerClient(url, key, {
       cookieOptions: {
         secure: process.env.NODE_ENV === "production",
@@ -71,7 +71,7 @@ export async function proxy(request) {
   }
   response.headers.set('Content-Security-Policy',csp);
   response.headers.set("Cache-Control", "private, no-store");
-  if(privatePath) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  if(privatePath || clean==='/insights/archive' || (path.startsWith('/insights/') && clean.endsWith('/edition.pdf'))) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   if (mobile && request.cookies.get('ig_mobile_workspace')?.value !== '1') {
     response.cookies.set('ig_mobile_workspace', '1', { path: '/', sameSite: 'lax', httpOnly: true, secure: process.env.NODE_ENV === 'production' });
   }

@@ -1,3 +1,4 @@
+import EditionLink from './edition-link';
 import Link from 'next/link';
 import Image from 'next/image';
 import {articlePractice} from '../../lib/customer-experience.mjs';
@@ -39,7 +40,7 @@ function Passage({section:s,i,refs,edition}){
     </>}
   </section>
 }
-export default function PerspectiveReader({item,related=[]}){
+export default function PerspectiveReader({item,related=[],archived=false}){
   const topic=articlePractice(item),feature=articleFeature(item),edition=archiveFeature(item);
   const sections=articleSections(item),refs=referenceList(item);
   const checklist=feature?.checks||[];
@@ -54,13 +55,14 @@ export default function PerspectiveReader({item,related=[]}){
   return <main id="main" className="ig-reader ig-journal">
     <article>
       <header className="ig-front">
-        <div className="ig-running"><Link href="/insights#archive">Perspectives</Link><Link href={topic.href}>{topic.label}</Link></div>
+        <div className="ig-running"><Link href={archived?'/insights/archive':'/insights'}>{archived?'Perspectives · Archive':'Perspectives'}</Link><Link href={topic.href}>{topic.label}</Link></div>
         <div className="ig-jacket">
           <div className="ig-front-copy">
             <div className="ig-kicker">{edition?.series||'Practice journal'}</div>
             <h1>{item.title}</h1>
             <p>{item.summary}</p>
             <div className="ig-dateline"><PerspectiveDate value={item.published_at}/><span>{perspectiveMinutes(item)} min read</span></div>
+            <div className="ig-issue-actions"><a href={feature?"#decision":"#section-0"} className="ig-read">Read online ↓</a><EditionLink item={item}/></div>
           </div>
           <Cover item={item} primary/>
         </div>
@@ -85,6 +87,11 @@ export default function PerspectiveReader({item,related=[]}){
             <h2>Sources and further reading</h2>
             <ol>{refs.map(s=><li id={'source-'+s.n} key={s.n} value={s.n}><a href={s.url} rel="external">{s.title}</a>{s.date&&<> · <PerspectiveDate value={s.date}/></>}</li>)}</ol>
           </section>}
+          <div className="ig-takeaway"><Cover item={item}/><div>
+            <div className="ig-kicker">The illustrated edition</div><h2>Keep this Perspective</h2>
+            <p>Download the complete feature with its exhibits and reading notes. The interactive tools are available in the online edition.</p>
+            <EditionLink item={item}/></div>
+          </div>
           <section className="ig-discuss"><h2>{topic.cta}</h2>
             <Link className="button" href={contact}>Discuss this Perspective →</Link>
             <Link className="text-link" href={topic.href}>Explore {topic.label} →</Link>
@@ -95,6 +102,6 @@ export default function PerspectiveReader({item,related=[]}){
     {!!related.length&&<section className="ig-reading-next"><h2>Further reading</h2>
       <div>{related.map(r=><Link key={r.slug} href={'/insights/'+r.slug}><Cover item={r}/><span className="ig-kicker">{articlePractice(r).label}</span><strong>{r.title}</strong></Link>)}</div>
     </section>}
-    <Link href="/insights#editorial" className="ig-policy-link">Editorial approach and sources</Link>
+    <Link href="/insights/archive" prefetch={false} className="ig-policy-link">Browse the members’ archive</Link> · <Link href="/insights#editorial" className="ig-policy-link">Editorial approach and sources</Link>
   </main>;
 }
