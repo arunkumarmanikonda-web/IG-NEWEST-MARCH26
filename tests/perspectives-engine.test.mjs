@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {publicationStandard,checkReader} from "../lib/perspective-standards.mjs";
+import {articleFeature,presentEdition,archiveSearchText} from "../lib/perspective-editions.mjs";
+import {detailSchema} from "../lib/organic-search.mjs";
 import { generatePerspective } from "../lib/perspectives-engine.mjs";
 
 const base = {
@@ -9,6 +12,15 @@ const base = {
 const urls = ["https://tourism.gov.in/new-release", "https://www.mospi.gov.in/survey"];
 const mockDraft = {
   title: "What the new survey means for operators", summary: "A fresh issue for operators sizing their catchment.",
+  reader:{
+    question:"Which hotels belong in the comparison?",
+    answer:"Compare the demand each property serves before using the survey to set a room budget. Check the dates of the observations.",
+    references:[1,2],
+    checks:["Obtain the district breakdown for each hotel.","Reconcile each survey date with the operating calendar.","Identify any change in the group of hotels counted."],
+    figure:{type:"matrix",title:"Two checks on the survey",unit:"",caption:"Confirm the geographical scope before comparing the observations.",
+      rows:[{label:"Coverage",detail:"Check the 3 districts counted.",icon:"verify",value:"",sourceIndexes:[1]},
+        {label:"Sample",detail:"Confirm which hotels contributed.",icon:"record",value:"",sourceIndexes:[2]}]},
+  },
   selectedCandidate: 1, selectionReason: "Two independent series illuminate a live planning decision.",
   candidates: [{ topic: "New demand survey", practice: "Hospitality", reason: "Comparable local data." },
     { topic: "A retail release", practice: "Retail", reason: "Useful but narrower coverage." }],
@@ -171,7 +183,7 @@ test("repairs publication metadata without truncating a sentence or changing sup
   assert.equal(corrected.requests[2].text.format.name, "perspective_metadata");
   assert.equal(JSON.parse(corrected.requests[3].input).title, article.title);
   const stillBad = run({ draft: bad, repair: { title: "", summary: "x".repeat(700) } });
-  await assert.rejects(stillBad.promise, /title 0\/160 characters, summary 700\/500/);
+  await assert.rejects(stillBad.promise, /title 0\/90 characters, summary 700\/190/);
 });
 test("missing sources are a distinct evidence hold and cannot be repaired by rewriting a headline", async () => {
   const insufficient = run({ draft: changed(d => { d.sources = []; d.title = ""; d.summary = ""; }) });
@@ -259,4 +271,69 @@ test("research order reaches the writer and reviewer and excludes the last pract
   await preferred.promise;
   assert.deepEqual(JSON.parse(preferred.requests[0].input).practiceOrder,[]);
   await assert.rejects(run({settings,verdict:"HOLD"}).promise,/held|incomplete|verification/i);
+});
+
+test('exhibits are source-checked and sent to the independent reviewer',async()=>{
+  const {promise,requests}=run();
+  const story=await promise;
+  assert.deepEqual(story.sections[0].reader,mockDraft.reader);
+  assert.deepEqual(JSON.parse(requests[2].input).sections[0].reader,mockDraft.reader);
+  for(const alter of [
+    d=>{delete d.reader},
+    d=>{d.reader.figure.rows[0].detail='There are 333 districts.'},
+    d=>{d.reader.figure.rows[0].sourceIndexes=[2]},
+    d=>{d.reader.figure.rows[1].value='83'},
+    d=>{d.reader.answer=d.summary='A generic paragraph about what the market means for owners today.'},
+    d=>{d.reader.checks[0]='In today’s fast-paced environment consider every aspect.'},
+    d=>{d.reader.checks[1]='<img src=x onerror=alert(1)>'},
+    d=>{d.reader.checks[1]='Add 123 rooms to the proposed capacity.'},
+    d=>{d.reader.figure.rows[1].icon='html'},
+    d=>{d.reader.figure.rows[0].sourceIndexes=[6]},
+  ])await assert.rejects(run({draft:changed(alter)}).promise,/Editorial hold/);
+});
+
+test('bars require comparable units beside the actual cited observations',()=>{
+  const draft=changed(d=>{
+    d.sources[0].evidence='The survey recorded 3 districts and occupancy of 71.3%.';
+    d.sources[1].evidence='The second survey found 84% occupancy across 4 districts.';
+    d.reader.figure.unit='%';
+    d.reader.figure.type='bars';
+    d.reader.figure.rows[0].value='71.3';
+    d.reader.figure.rows[1].value='84';
+  });
+  const check=()=>checkReader(draft,draft.sections,'3 districts, 71.3%, 84%, 110%, 4%');
+  assert.equal(check(),draft.reader);
+  draft.reader.figure.unit='rooms';
+  assert.throws(check,/unit/);
+  draft.reader.figure.unit='%';
+  draft.reader.figure.rows[1].value='4';
+  assert.throws(check,/unit/);
+  draft.reader.figure.rows[1].value='110';
+  assert.throws(check,/Editorial hold/);
+});
+test('publication checks depth, a complete standfirst, a reading guide and the final verdict',async()=>{
+  const story=await run().promise;
+  assert.throws(()=>publicationStandard(story),/reasoning/);
+  story.sections[0].text='The operator checks which hotels contributed to the monthly survey. '.repeat(28);
+  assert.doesNotThrow(()=>publicationStandard(story));
+  assert.throws(()=>publicationStandard({...story,summary:'An incomplete summary'}),/headline/);
+  assert.throws(()=>publicationStandard({...story,verification:{report:'HOLD'}}),/verified/);
+  delete story.sections[0].reader;
+  assert.throws(()=>publicationStandard(story),/verified/);
+});
+test('illustrations follow their own editions, editorial credits and safe citations survive in schema',()=>{
+  const item={kind:"article",title:"Original",slug:"procurement-comparison",version:1,
+    published_at:"2026-11-12T22:21:46.984987Z",public_data:{sector:"HORECA",sources:[
+      {url:"https://example.org/filing",title:"Reported figures"},{url:"data:text/html,x",title:"Unsafe"}]}};
+  assert.equal(articleFeature(item).figure.type,"quotes");
+  assert.match(archiveSearchText(item),/calculator/);
+  assert.equal(articleFeature({...item,version:2}),null);
+  const edited={...item,published_at:"2026-12-13T08:00:00Z"};
+  assert.equal(presentEdition(edited),edited);
+  const page=presentEdition(item);
+  const schema=detailSchema(page,'https://indiagully.com')['@graph'][1];
+  assert.equal(schema.headline,page.title);
+  assert.equal(schema.author.name,'India Gully');
+  assert.deepEqual(schema.editor.map(p=>p.name),['Arun Manikonda','Pavan Manikonda','Amit Jhingan']);
+  assert.deepEqual(schema.citation,['https://example.org/filing']);
 });

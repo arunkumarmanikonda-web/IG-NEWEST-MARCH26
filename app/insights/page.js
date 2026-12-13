@@ -1,6 +1,9 @@
 import {sectionMetadata} from "../../lib/organic-server";
 import Link from "next/link";
-import {articlePractice,readingMinutes} from "../../lib/customer-experience.mjs";
+import EditorialLeads from "./editorial-leads";
+import {perspectiveMinutes,presentEdition,archiveSearchText} from "../../lib/perspective-editions.mjs";
+import "./reader.css";
+import {articlePractice} from "../../lib/customer-experience.mjs";
 import Image from "next/image";
 import { siteSection } from "../../lib/website";
 import { pageMeta } from "../../lib/seo.mjs";
@@ -28,7 +31,7 @@ export default async function Insights({ searchParams }) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = items.filter(item => {
     if (selectedPractice && selectedPractice !== item.category) return false;
-    const content = [item.title, item.category, item.summary, item.body || item.sections?.flat().join(" ")].join(" ").toLowerCase();
+    const content = archiveSearchText(item);
     return words.every(word => content.includes(word));
   });
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
@@ -48,6 +51,7 @@ export default async function Insights({ searchParams }) {
         description={copy["description-practical-perspectives-on-the-commercial-and-operational"]} />
       <section className="section-pad perspective-archive" id="archive" aria-labelledby="archive-title">
         <h2 id="archive-title">Perspectives archive</h2>
+        <EditorialLeads/>
         <form className="perspective-filters" action="/insights#archive" method="get" role="search" aria-label="Search the Perspectives archive">
           <label>Search articles<input type="search" name="q" defaultValue={query} placeholder="Topic or keyword" maxLength={200} /></label>
           <label>Practice<select name="practice" defaultValue={selectedPractice}>
@@ -59,11 +63,11 @@ export default async function Insights({ searchParams }) {
         </form>
         <p className="archive-total">{matches.length} {matches.length === 1 ? "article" : "articles"}</p>
         <div className="archive-items">
-          {matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(item => <article key={item.slug} className="archive-item">
+          {matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(presentEdition).map(item => <article key={item.slug} className="archive-item">
             <div className="archive-meta">
               {item.image && <Image className="archive-cover" src={item.image} alt="" width={200} height={102}
                 unoptimized={item.image.startsWith("/images/generated/")} sizes="(max-width: 680px) 130px, 200px" />}
-              <PerspectiveDate value={item.published_at} /><span>{item.category}</span><span>{readingMinutes(item)} min read</span>
+              <PerspectiveDate value={item.published_at} /><span>{item.category}</span><span>{perspectiveMinutes(item)} min read</span>
             </div>
             <div><h3><Link href={"/insights/" + item.slug}>{item.title}</Link></h3><p>{item.summary}</p></div>
             <Link className="archive-arrow" href={"/insights/" + item.slug} aria-label={"Read " + item.title}><Arrow /></Link>
