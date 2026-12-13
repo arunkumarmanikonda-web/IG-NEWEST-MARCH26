@@ -1,3 +1,4 @@
+import {journalFrames} from '../../lib/journal-art.mjs';
 import EditionLink from './edition-link';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -28,12 +29,19 @@ const airportPlates=[
   ['samples','Veneer samples, a cabinet hinge and a joinery drawing.','A finish sample, a hardware detail and a full-size prototype carry different commitments.'],
   ['twin','Two beds with separate upholstered headboards.','A change to a continuous headboard in a twin room would alter the cutting list.']
 ];
-function Passage({section:s,i,refs,edition}){
+function ArticleImage({frame}){
+  return <figure className="ig-photograph ig-commission">
+    <Image width={1536} height={768} unoptimized src={frame.src} alt={frame.alt}/>
+    <figcaption>{frame.caption} <span>Editorial illustration</span></figcaption>
+  </figure>;
+}
+function Passage({section:s,i,refs,edition,frame}){
   const plate=edition?.art==='flight'&&airportPlates[i];
   const notes=Array.isArray(s.sourceIndexes)?[...new Set(s.sourceIndexes.filter(n=>refs.some(r=>r.n===n)))]:[];
   const blocks=s.text.split(/\n\s*\n/).filter(Boolean);
   return <section id={'section-'+i} className="ig-passage">
     {s.heading&&<><span className="ig-folio" aria-hidden="true">{number(i)}</span><h2>{s.heading}</h2></>}
+    {frame&&<ArticleImage frame={frame}/>}
     {plate&&<figure className="ig-photograph ig-plate">
       <Image width={1254} height={412} unoptimized src={'/images/perspectives/press-'+plate[0]+'.jpg'} alt={plate[1]}/>
       <figcaption>{plate[2]}</figcaption>
@@ -54,6 +62,7 @@ export default function PerspectiveReader({item,related=[],archived=false}){
   const topic=articlePractice(item),feature=articleFeature(item),edition=archiveFeature(item);
   const sections=articleSections(item),refs=referenceList(item);
   const checklist=feature?.checks||[];
+  const art=journalFrames(item);
   const contact='/contact?interest='+encodeURIComponent(topic.label)+'&message='+encodeURIComponent('I would like to discuss “'+item.title+'” in relation to my project.');
   const links=<>
     {feature&&<a href="#decision">{feature.question}</a>}
@@ -76,6 +85,7 @@ export default function PerspectiveReader({item,related=[],archived=false}){
           </div>
           <Cover item={item} primary/>
         </div>
+        {art&&<p className="ig-cover-note"><span>Cover illustration</span> {art[0].caption}</p>}
         <div className="ig-mast-credit"><EditorialLeads/>
         {edition&&<span className="ig-revision">Expanded edition <br/>13 December 2026</span>}</div>
       </header>
@@ -83,12 +93,13 @@ export default function PerspectiveReader({item,related=[],archived=false}){
       <div className="ig-reading-grid">
         <aside className="ig-index"><nav aria-label="In this Perspective"><div className="ig-kicker">In this Perspective</div>{links}</nav></aside>
         <div className="ig-story">
+          {art&&<ArticleImage frame={art[1]}/>}
           {feature&&<section id="decision" className="ig-opening">
             <h2>{feature.question}</h2><p>{feature.answer} <Notes numbers={feature.references}/></p>
             {edition?.intro?.map((t,i)=><p key={i}>{t}</p>)}
           </section>}
           {feature?.figure&&<div id="exhibit"><PerspectiveFigure figure={feature.figure}/></div>}
-          {sections.map((s,i)=><Passage key={i} section={s} i={i} refs={refs} edition={edition}/>)}
+          {sections.map((s,i)=><Passage key={i} section={s} i={i} refs={refs} edition={edition} frame={art?.find(frame=>frame.slot>1&&frame.section===i)}/>)}
           {checklist.length>0&&<section id="actions" className="ig-actions">
             <div className="ig-kicker">{feature.actionsTitle||'Practical checklist'}</div>
             <ol>{checklist.map((v,i)=><li key={i}>{v}</li>)}</ol>

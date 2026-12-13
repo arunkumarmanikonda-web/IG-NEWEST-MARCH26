@@ -176,3 +176,11 @@
 .ig-journal .ig-plate figcaption{font:400 14px/1.6 var(--sans);color:#505e63;text-align:left;margin-top:.7rem}
 .ig-journal .ig-passage>h2,.ig-journal .ig-opening h2{color:#102b3b}
 @media(max-width:620px){.ig-journal .ig-plate img{aspect-ratio:2.12}}
+
+.ig-journal .ig-commission img{aspect-ratio:2;object-fit:contain}
+.ig-journal .ig-commission figcaption{font:400 14px/1.6 var(--sans);color:#40545c;text-align:left;margin-top:.7rem}
+.ig-commission figcaption span{font:italic 14px/1.6 var(--serif);color:#705828;margin-left:.45em}
+.ig-journal .ig-jacket .ig-art.ig-original,.ig-journal .ig-takeaway .ig-art.ig-original{height:auto;aspect-ratio:1024/1448;align-self:center}
+.ig-reader .ig-front .ig-cover-note{font:400 14px/1.65 var(--sans);text-align:right;color:#40545c;margin:12px 0 18px}
+.ig-cover-note span{font:italic 15px/1.6 var(--serif);color:#705828;margin-right:.6em}
+@media(max-width:760px){.ig-reader .ig-front .ig-cover-note{text-align:left}}
