@@ -1,0 +1,6 @@
+.product-directory details{border-top:1px solid #c7bda9}
+.product-directory summary{padding:18px 0;font-size:19px;cursor:pointer}
+.product-directory ul{padding:0 0 24px;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:18px}
+.product-directory a{display:block;line-height:1.45;overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:#ac9258;text-underline-offset:4px}
+.product-directory small{color:#655847;font-size:13px}
+.product-directory a small{display:block;margin-top:5px}

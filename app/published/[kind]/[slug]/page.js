@@ -1,3 +1,4 @@
+import OrganicDetail from "../../../organic-detail";
 import { notFound, permanentRedirect } from "next/navigation";
 import { published, cmsMetadata, contentPath } from "../../../../lib/cms";
 import PublishedContent from "../../../published-content";
@@ -27,5 +28,5 @@ export default async function PublishedPage({ params }) {
   if (!item) notFound();
   if (["opportunity", "article", "product", "person", "project", "practice"].includes(item.kind))
     permanentRedirect(contentPath(item));
-  return <PublishedContent item={item} />;
+  return <><OrganicDetail item={item}/><PublishedContent item={item} /></>;
 }

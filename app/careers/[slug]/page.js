@@ -23,7 +23,7 @@ export default async function CareerDetail({ params }) {
   const { settings, jobs } = await readPublicCareers();
   const job = settings.enabled && jobs.find(item => item.slug === slug);
   if (!job) notFound();
-  return <main id="main" className="careers-page">
+  return <main data-public-page={"/careers/"+job.slug} id="main" className="careers-page">
     <section className="career-detail-hero"><Link className="career-text-link" href="/careers">All career opportunities</Link><div className="eyebrow">{job.department || "CAREERS AT INDIA GULLY"}</div><h1>{job.title}</h1><CareerMeta job={job} /><p className="career-summary">{job.summary}</p><a className="button career-primary" href="#apply">Apply for this role</a></section>
     <div className="career-detail-layout">
       <article className="career-description"><section><h2>About the role</h2><div className="career-prose"><CareerParagraphs text={job.description} /></div></section>

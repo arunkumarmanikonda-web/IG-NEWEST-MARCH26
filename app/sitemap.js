@@ -15,6 +15,7 @@ export default async function sitemap() {
       : pages.filter((p) => !/^\/(opportunities|insights)\//.test(p.path));
   const entries = [
     {url:new URL("/retail-leasing",origin).href},
+    ...["/commerce-terms","/cookies","/grievances","/refunds","/shipping"].map(path=>({url:new URL(path,origin).href})),
     {url:new URL("/careers",origin).href},
     ...(careers?.settings.enabled ? careers.jobs.map(job => ({url:new URL(`/careers/${job.slug}`,origin).href,...(job.updated_at ? {lastModified:job.updated_at} : {})})) : []),
     ...(residences ? [{url:new URL(residences.href,origin).href}] : []),

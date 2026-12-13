@@ -12,3 +12,11 @@
 .organic-control button{padding:9px 13px;background:#fff;border:1px solid #99835b;color:#413625;cursor:pointer;font:inherit;font-size:14px}
 .organic-control button:is(:hover,:focus-visible){background:#f7f0dc}
 .organic-control small{max-width:240px}
+
+.organic-inventory{padding:18px 0;margin:18px 0;border-block:1px solid #b7ab91}
+.inventory-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px}
+.inventory-controls :is(input,select){width:auto;max-width:100%;padding:10px;background:#fff;border:1px solid #99835b;color:#413625}
+.inventory-controls button:disabled{opacity:.5;cursor:default}
+.organic-inventory .workspace-table{min-width:800px}
+.organic-inventory td:first-child{min-width:200px;max-width:330px;white-space:normal;overflow-wrap:anywhere}
+.organic-inventory td a{text-decoration:underline;text-underline-offset:3px}

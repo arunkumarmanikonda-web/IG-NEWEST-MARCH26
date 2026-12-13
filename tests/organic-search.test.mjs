@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {applyOrganicCopy,qualifiedMetadata,sectionAlternative,detailSchema,practiceResources,publicCandidate} from "../lib/organic-search.mjs";
+import {completeSnippet,applyOrganicCopy,qualifiedMetadata,sectionAlternative,detailSchema,practiceResources,publicCandidate} from "../lib/organic-search.mjs";
 import {trafficPage} from "../lib/traffic.mjs";
 
 const office = {slug:"example-space",kind:"retail_space",title:"Fitted office",published_at:"2026-11-16T10:00:00Z",
@@ -41,7 +41,7 @@ test("only controlled landing routes can request granular consented counters",()
   assert.equal(trafficPage(report.path),"/retail-leasing");
   assert.equal(trafficPage(report.path,true),report.path);
   assert.equal(trafficPage("/opportunities/office",true),"/opportunities/office");
-  assert.equal(trafficPage("/retail-leasing/requirements/private",true),"/retail-leasing");
+  assert.equal(trafficPage("/retail-leasing/requirements/site",true),"/retail-leasing/requirements/site");
   for(const path of ["/account/abc","/admin/traffic",report.path+"?email=test","/opportunities/one/brief.pdf"])
     assert.equal(trafficPage(path,true),null);
 });
@@ -66,4 +66,24 @@ test("portfolio wording stays qualified without repeating the disclaimer",()=>{
   assert.equal(result.openGraph.description,result.description);
   assert.equal(qualifiedMetadata(meta,item,{...selected,seo_description:"Explore the tower."}),meta);
   assert.equal(qualifiedMetadata(meta,item,{...selected,public_data:{...item.public_data,listing_status:"sold"}}),meta);
+});
+
+test("a new catalogue SKU has a canonical trail, product fields and no invented offers",()=>{
+  const p={...office,kind:"product",slug:"sku-x2",title:"Kitchen mixer",summary:"Adjustable mixer.",
+    public_data:{sku:"X2",brand:"Example",category:"Kitchen",image:"/images/mixer.webp",private_price:999}};
+  const [trail,product]=detailSchema(p,"https://indiagully.com")["@graph"];
+  assert.equal(trail.itemListElement[1].item,"https://indiagully.com/horeca");
+  assert.equal(product.url,"https://indiagully.com/horeca/products/sku-x2");
+  assert.equal(product.sku,"X2");
+  assert.equal(product.brand.name,"Example");
+  assert.equal(product["@type"],"Product");
+  assert.equal(product.offers,undefined);
+  assert.ok(!JSON.stringify(product).includes("999"));
+  assert.equal(trafficPage("/horeca/products/sku-x2",true),"/horeca/products/sku-x2");
+  assert.equal(trafficPage("/horeca/products/sku-x2?secret=1",true),null);
+  assert.equal(completeSnippet(p),p);
+  const text="Review operating needs and confirm equipment before opening.";
+  assert.equal(completeSnippet({...p,kind:"article",seo_description:text+" "+"word ".repeat(30)}).seo_description,text);
+  const closed={...p,public_data:{listing_status:"sold"}};
+  assert.equal(completeSnippet(closed),closed);
 });

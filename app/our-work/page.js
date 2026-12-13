@@ -1,10 +1,11 @@
+import {sectionMetadata} from "../../lib/organic-server";
 import { siteSection } from "../../lib/website";
 import { companyWork } from "../../lib/editorial";
 import { pageMeta } from "../../lib/seo.mjs";
 import { PageHero, ContactBand, Eyebrow } from "../components";
 import { WorkGrid } from "../editorial-components";
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta("/our-work");
+export function generateMetadata(){return sectionMetadata("/our-work",pageMeta("/our-work"));}
 export default async function Page() {
   const copy = await siteSection("our-work");
   const work = await companyWork();

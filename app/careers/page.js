@@ -1,3 +1,4 @@
+import {sectionMetadata} from "../../lib/organic-server";
 import Link from "next/link";
 import { readPublicCareers } from "../../lib/careers-data.js";
 import { siteConfig } from "../../lib/seo.mjs";
@@ -5,11 +6,11 @@ import { CareerMeta, CareerParagraphs, careerDate } from "./career-copy";
 import "./careers.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = {
+export function generateMetadata(){return sectionMetadata("/careers",{
   title: "Careers",
   description: "Explore current opportunities to work with India Gully across our advisory, transactions and delivery practices.",
   alternates: { canonical: new URL("/careers", siteConfig().origin).href },
-};
+});}
 
 const parameter = value => typeof value === "string" ? value.trim().slice(0, 160) : "";
 

@@ -1,3 +1,4 @@
+import {sectionMetadata} from "../../lib/organic-server";
 import { siteSection } from "../../lib/website";
 import Image from "next/image";
 import Link from "next/link";
@@ -12,7 +13,7 @@ import {
   ConfidentialityBand,
 } from "../editorial-components";
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta("/about");
+export function generateMetadata(){return sectionMetadata("/about",pageMeta("/about"));}
 export default async function About() {
   const copy = await siteSection("about");
   const [{ people, pages }, milestones, principles] = await Promise.all([companyContent(), siteSection("journey"), siteSection("principles")]);

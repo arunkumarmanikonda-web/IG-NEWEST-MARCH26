@@ -1,7 +1,8 @@
+import OrganicDetail from "../../organic-detail";
 import PracticeResources from "../../practice-resources";
 import { siteSection } from "../../../lib/website";
 import { pageMeta } from "../../../lib/seo.mjs";
-import { cmsMetadata } from "../../../lib/cms";
+import { organicMetadata, sectionMetadata } from "../../../lib/organic-server";
 import PracticeShowcase from "../practice-showcase";
 import Seo from "../../seo";
 import Link from "next/link";
@@ -15,9 +16,9 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const p = (await livePractices()).find(item => item.slug === slug);
-  if (p?.record) return cmsMetadata(p.record);
+  if (p?.record) return organicMetadata(p.record);
   const meta = pageMeta("/practices/" + slug);
-  return p ? { ...meta, title: p.title, description: p.intro } : meta;
+  return p ? sectionMetadata("/practices/"+slug,{ ...meta, title: p.title, description: p.intro }) : meta;
 }
 export default async function Practice({ params }) {
   const copy = await siteSection("practice-detail");
@@ -25,7 +26,8 @@ export default async function Practice({ params }) {
   const p = (await livePractices()).find((p) => p.slug === slug);
   if (!p) notFound();
   return (
-    <main id="main">
+    <main id="main" data-public-page={"/practices/"+slug}>
+      {p.record && <OrganicDetail item={p.record}/>}
       <Seo path={"/practices/" + slug} />
       <PageHero
         eyebrow={p.title}
