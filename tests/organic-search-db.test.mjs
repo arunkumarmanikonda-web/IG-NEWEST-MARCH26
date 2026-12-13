@@ -6,7 +6,8 @@ import {PGlite} from "@electric-sql/pglite";
 const migrations = new URL("../supabase/migrations/",import.meta.url);
 const file = readdirSync(migrations).find(name=>name.endsWith("_organic_search_engine.sql"));
 const migration = readFileSync(new URL(file,migrations),"utf8");
-const expansion = readFileSync(new URL(readdirSync(migrations).find(name=>name.endsWith("_sitewide_organic_search.sql")),migrations),"utf8");
+const expansion = readdirSync(migrations).filter(name=>/_sitewide_(organic_(inventory|report|page_copy|search)|public_page_counters)\.sql$/.test(name))
+  .sort().map(file=>readFileSync(new URL(file,migrations),"utf8")).join("\n");
 const today = "(now() at time zone 'America/Los_Angeles')::date";
 
 test("search cycle respects access, coverage, sample size, publication changes and rollback", async () => {
