@@ -1,4 +1,24 @@
 begin;
+-- Transaction-local fixture. The Node integration test exercises the image
+-- decoder and print proof. Here we test transport, identity and atomic release.
+create function public.ig_test_illustrated(k text, initial jsonb, a jsonb) returns jsonb language plpgsql as $$
+declare job jsonb; files jsonb='[]'; pixels bytea; idx int;
+begin
+ a=jsonb_set(a,'{sections}','[{},{},{},{},{}]'::jsonb);
+ perform public.ig_perspective_worker(k,initial||jsonb_build_object('action','queue_art','article',a));
+ job=public.ig_perspective_worker(k,'{"action":"claim"}');
+ job=jsonb_build_object('run_id',job->'run_id','lease',job->'lease');
+ perform public.ig_perspective_worker(k,job||'{"action":"plan_art","plan":{"scenes":["a","b","c","d"]}}'::jsonb);
+ for idx in 0..3 loop
+  pixels=decode('ffd8ff','hex')||convert_to(repeat((initial->>'run_id')||idx::text,140),'UTF8');
+  perform public.ig_perspective_worker(k,job||jsonb_build_object('action','begin_frame','slot',idx));
+  perform public.ig_perspective_worker(k,job||jsonb_build_object('action','save_frame','slot',idx,'jpeg',encode(pixels,'base64')));
+  files=files||jsonb_build_array(jsonb_build_object('sha',encode(sha256(pixels),'hex'),
+    'section',(array[-1,0,2,4])[idx+1],'alt','Fixture view','caption','Fixture caption'));
+ end loop;
+ return public.ig_perspective_worker(k,job||jsonb_build_object('action','publish','review','approved','artwork',jsonb_build_object('version',1,'frames',files)));
+end $$;
+grant execute on function public.ig_test_illustrated(text,jsonb,jsonb) to anon;
 do $$
 declare secret text=repeat('q',64); claim jsonb; a jsonb; t jsonb; ack jsonb; x text;
 begin
@@ -19,7 +39,7 @@ begin
  claim=public.ig_perspective_worker(secret,'{"action":"claim"}');
  a=jsonb_build_object('title','Test Perspective','summary','Verified fixture','body',repeat('Verified fixture ',20),'sources','[{},{}]'::jsonb,
   'sections','[{},{}]'::jsonb,'practice','Real estate','verification','{"report":"VERIFIED in a fixture"}'::jsonb);
- x=public.ig_perspective_worker(secret,claim||jsonb_build_object('action','publish','article',a))->>'slug';
+ x=public.ig_test_illustrated(secret,claim,a)->>'slug';
  if not exists(select 1 from public.ig_public_content where slug=x and kind='article') or public.ig_perspective_worker(secret,claim||jsonb_build_object('action','publish','article',a)) is not null then raise exception 'Publication or idempotency failed';end if;
 end $$;
 -- Exercise the real PostgREST caller role through transaction-end constraint checks.
@@ -32,7 +52,7 @@ begin
  a=jsonb_build_object('title','Anonymous transport verified fixture','summary','Verified fixture',
   'body',repeat('Verified fixture ',20),'sources','[{},{}]'::jsonb,'sections','[{},{}]'::jsonb,
   'practice','Real estate','verification','{"report":"VERIFIED in a fixture"}'::jsonb);
- perform public.ig_perspective_worker(repeat('q',64),claim||jsonb_build_object('action','publish','article',a));
+ perform public.ig_test_illustrated(repeat('q',64),claim,a);
 end $$;
 set constraints all immediate;
 reset role;
