@@ -20,11 +20,14 @@ export default function JournalIndex({params,records,archived=false}){
   // The public register arrives newest first. Undated originals keep their editorial order.
   const items=(records||[]).map(row=>({...row,category:articlePractice(row).label}));
   const practices = [...new Set(items.map(row => row.category))].sort((a,b) => a.localeCompare(b));
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  // Match the beginning of a word so a search for rent skips “different”.
+  const tokens = text => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[];
+  const words = tokens(query);
   const matches = items.filter(item => {
     if (selectedPractice && selectedPractice !== item.category) return false;
-    const content = archiveSearchText(item);
-    return words.every(word => content.includes(word));
+    if (!words.length) return true;
+    const content = tokens(archiveSearchText(item));
+    return words.every(word => content.some(term => term.startsWith(word)));
   });
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const requestedPage = Number(parameter(params?.page));
