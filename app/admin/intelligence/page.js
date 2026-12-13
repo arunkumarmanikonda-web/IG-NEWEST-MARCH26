@@ -2,6 +2,8 @@ import {horecaCatalogue} from "../../../lib/horeca-catalogue";
 import {horecaCategories} from "../../../lib/horeca-categories.mjs";
 import Link from "next/link";
 import { accountContext } from "../../../lib/supabase/server";
+import { readPerspectiveCoverage } from "../../../lib/perspectives-coverage";
+import { researchOrder } from "../../../lib/perspectives-rotation.mjs";
 import Rehearsal from "./rehearsal";
 import Schedule from "./schedule";
 import "./workspace.css";
@@ -52,8 +54,12 @@ export default async function IntelligencePage({searchParams}) {
   </section>;
 
   const { settings, runs = [], reports = [], conversations = [] } = data;
-  const health=await client.rpc("ig_worker_status");
-  const catalogue=await horecaCatalogue().catch(()=>null);
+  const [health,catalogue,editorial]=await Promise.all([
+    client.rpc("ig_worker_status"),
+    horecaCatalogue().catch(()=>null),
+    readPerspectiveCoverage().catch(()=>null),
+  ]);
+  const order=editorial ? researchOrder(editorial.coverage,settings.preferred_topic) : [];
   const topics = [...new Set(runs.flatMap(run => (run.candidates || []).map(item => item.topic)).filter(Boolean))];
   return <div className="intelligence-workspace">
     <header className="module-heading"><div><h2>Perspectives &amp; Gullu</h2>
@@ -61,6 +67,23 @@ export default async function IntelligencePage({searchParams}) {
       <Link className="module-link" href="/insights">View published Perspectives ↗</Link></header>
     <Schedule key={[settings.enabled, settings.cadence_days, settings.preferred_topic].join("|")}
       settings={settings} nextRun={formatDate(settings.next_at)} topics={topics} />
+    <section className="workspace-card" id="practice-coverage">
+      <h3>Perspectives by practice</h3>
+      {editorial ? <>
+        {settings.enabled && <p>{settings.preferred_topic
+          ? <>The saved topic takes priority. Clear it to resume the practice rotation.</>
+          : <>First research priority · <strong>{order[0]}</strong></>}</p>}
+        <p>Practices without an article come first, followed by those covered least recently.
+          If a story lacks fresh evidence, research moves to the next practice. Each article needs independent verification before publication.</p>
+        <div className="table-scroll"><table className="workspace-table">
+          <thead><tr><th>Practice</th><th>Published articles</th><th>Last published</th></tr></thead>
+          <tbody>{editorial.coverage.map(row=><tr key={row.slug}>
+            <td>{row.title}</td><td>{row.count}</td><td>{row.last?formatDate(row.last,false):"No article yet"}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </> : <p role="alert">Practice coverage is temporarily unavailable. Review the latest editorial run.</p>}
+      <Link href="/admin/traffic#organic-search">View article search performance →</Link>
+    </section>
     <section className="workspace-card"><h3>Background processing health</h3>
       {health.error?<p role="alert">Worker monitoring is unavailable. A scheduler response alone does not confirm completion.</p>:<div className="table-scroll"><table className="workspace-table"><thead><tr><th>Component</th><th>Status</th><th>Last completed</th><th>Details</th></tr></thead><tbody>{(health.data||[]).map(w=><tr key={w.component}><td>{w.component.replaceAll('_',' ')}</td><td>{w.status}</td><td>{formatDate(w.last_success)}</td><td>{w.detail}</td></tr>)}</tbody></table></div>}
     </section>

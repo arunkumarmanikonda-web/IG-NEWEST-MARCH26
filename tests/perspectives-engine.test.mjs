@@ -245,3 +245,18 @@ test('targeted correction research only adds opened or cited originals and still
  await assert.rejects(run({verdict:'HOLD',factualRevision:correction,correctionResearch:{...research,citations:[]}}).promise,/traced/);
  await assert.rejects(run({verdict:'HOLD',factualRevision:correction,correctionResearch:research,revisionAddresses:[urls[0]]}).promise,/held|corroborate/);
 });
+
+test("research order reaches the writer and reviewer and excludes the last practice", async () => {
+  const settings={practiceOrder:['Hospitality','Hospitality','Private request']};
+  const {promise,requests}=run({settings});
+  await promise;
+  for(const request of requests) {
+    assert.deepEqual(JSON.parse(request.input).practiceOrder,['Hospitality']);
+    assert.ok(!request.input.includes('Private request'));
+  }
+  await assert.rejects(run({settings,draft:changed(d=>{d.selectedCandidate=2;})}).promise,/outside this publication cycle/);
+  const preferred = run({settings:{practiceOrder:['Retail'],preferredTopic:'Hotel supply'}});
+  await preferred.promise;
+  assert.deepEqual(JSON.parse(preferred.requests[0].input).practiceOrder,[]);
+  await assert.rejects(run({settings,verdict:"HOLD"}).promise,/held|incomplete|verification/i);
+});
