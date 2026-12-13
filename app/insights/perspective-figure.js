@@ -31,12 +31,14 @@ function Bridge(){
   </div>;
 }
 function Rows({figure:f}){
+  const mixed=new Set(f.rows.map(r=>r.sourceIndexes.join(','))).size>1;
+  const detail=r=><p>{r.detail}{mixed&&<> <Notes numbers={r.sourceIndexes}/></>}</p>;
   const bars=f.type==='bars',hotels=f.type==='hotels';
   const max=f.unit==='%'?100:Math.max(...f.rows.map(r=>Number(r.value)),1e-9);
   if(!bars&&!hotels)return <ol className={'ig-steps ig-steps-'+f.type}>{f.rows.map((r,i)=>
-    <li key={i}><Icon name={r.icon}/><div><strong>{r.label}</strong><p>{r.detail}</p></div></li>)}</ol>;
+    <li key={i}><Icon name={r.icon}/><div><strong>{r.label}</strong>{detail(r)}</div></li>)}</ol>;
   return <div className="ig-plot">{f.rows.map((r,i)=><div className="ig-plot-row" key={i}>
-    <div><strong>{r.label}</strong><p>{r.detail}</p></div>
+    <div><strong>{r.label}</strong>{detail(r)}</div>
     {hotels ? <div className="ig-hotels">{Array.from({length:Number(r.value)},(_,j)=><Icon name="hotel" key={j}/>)}</div> :
       <svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">
         <rect width="100" height="12" fill="#e5e1d7"/><rect width={100*Number(r.value)/max} height="12" fill={i===f.rows.length-1?'#987413':'#33322e'}/>
