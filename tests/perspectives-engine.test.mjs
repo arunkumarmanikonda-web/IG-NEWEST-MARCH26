@@ -347,6 +347,8 @@ test('illustrations follow their own editions, editorial credits and safe citati
   const page=presentEdition(item);
   const schema=detailSchema(page,'https://indiagully.com')['@graph'][1];
   assert.equal(schema.headline,page.title);
+  assert.equal(schema.image,'https://indiagully.com/images/perspectives/porcelain.jpg');
+  assert.deepEqual(presentEdition(page),page);
   assert.equal(schema.author.name,'India Gully');
   assert.deepEqual(schema.editor.map(p=>p.name),['Arun Manikonda','Pavan Manikonda','Amit Jhingan']);
   assert.deepEqual(schema.citation,['https://example.org/filing']);
