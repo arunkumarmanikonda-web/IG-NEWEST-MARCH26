@@ -23,11 +23,21 @@ function ExhibitTable({table:t}){
   </figure>;
 }
 const number=i=>String(i+1).padStart(2,'0');
+const airportPlates=[
+  ['arrival','A hotel approach beside an airport terminal.','The hotel projects span four cities. All scenes in this feature are illustrative.'],
+  ['samples','Veneer samples, a cabinet hinge and a joinery drawing.','A finish sample, a hardware detail and a full-size prototype carry different commitments.'],
+  ['twin','Two beds with separate upholstered headboards.','A change to a continuous headboard in a twin room would alter the cutting list.']
+];
 function Passage({section:s,i,refs,edition}){
+  const plate=edition?.art==='flight'&&airportPlates[i];
   const notes=Array.isArray(s.sourceIndexes)?[...new Set(s.sourceIndexes.filter(n=>refs.some(r=>r.n===n)))]:[];
   const blocks=s.text.split(/\n\s*\n/).filter(Boolean);
   return <section id={'section-'+i} className="ig-passage">
     {s.heading&&<><span className="ig-folio" aria-hidden="true">{number(i)}</span><h2>{s.heading}</h2></>}
+    {plate&&<figure className="ig-photograph ig-plate">
+      <Image width={1254} height={412} unoptimized src={'/images/perspectives/press-'+plate[0]+'.jpg'} alt={plate[1]}/>
+      <figcaption>{plate[2]}</figcaption>
+    </figure>}
     {blocks.map((t,j)=><p key={j}>{t}{j===blocks.length-1&&notes.length>0&&<> <Notes numbers={notes}/></>}</p>)}
     {!edition&&s.comparisonTable&&<ExhibitTable table={s.comparisonTable}/>}
     {edition&&<>
