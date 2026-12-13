@@ -43,7 +43,7 @@ export default function PublishedContent({ item,related=[] }) {
         {item.kind === "article" && <div className="perspective-article-meta">
           <Link className="text-link" href="/insights#archive">Perspectives archive</Link>
           <PerspectiveDate value={item.published_at} /><span>{readingMinutes(item)} min read</span>
-          {sourcedArticle && <span>AI-assisted research</span>}
+          {sourcedArticle && <Link href="/insights#editorial">Editorial approach and sources</Link>}
         </div>}
         {item.kind === "article" && <aside className="article-takeaway"><h2>Why this matters</h2><p>{item.summary}</p></aside>}
         {item.kind!=="product" && d.image?.startsWith("/images/generated/") && <p className="fine-note">Illustrative AI-generated concept. This is not a photograph of the listed property, product or completed project.</p>}

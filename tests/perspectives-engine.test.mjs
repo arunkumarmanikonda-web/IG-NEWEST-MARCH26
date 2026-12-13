@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {publicationStandard,checkReader} from "../lib/perspective-standards.mjs";
-import {articleFeature,presentEdition,archiveSearchText} from "../lib/perspective-editions.mjs";
+import {articleSections,articleFeature,presentEdition,archiveSearchText} from "../lib/perspective-editions.mjs";
 import {detailSchema} from "../lib/organic-search.mjs";
 import { generatePerspective } from "../lib/perspectives-engine.mjs";
 
@@ -17,6 +17,10 @@ const mockDraft = {
     answer:"Compare the demand each property serves before using the survey to set a room budget. Check the dates of the observations.",
     references:[1,2],
     checks:["Obtain the district breakdown for each hotel.","Reconcile each survey date with the operating calendar.","Identify any change in the group of hotels counted."],
+    comparison:{title:"Select the right evidence",note:"Illustrative planning situations.",
+      rows:[{situation:"Boundary changed",record:"District maps",decision:"Use a consistent area.",sourceIndexes:[1]},
+        {situation:"Sample changed",record:"Survey returns",decision:"Check the same hotels.",sourceIndexes:[2]},
+        {situation:"New inventory",record:"Opening dates",decision:"Separate the new hotel.",sourceIndexes:[1,2]}]},
     figure:{type:"matrix",title:"Two checks on the survey",unit:"",caption:"Confirm the geographical scope before comparing the observations.",
       rows:[{label:"Coverage",detail:"Check the 3 districts counted.",icon:"verify",value:"",sourceIndexes:[1]},
         {label:"Sample",detail:"Confirm which hotels contributed.",icon:"record",value:"",sourceIndexes:[2]}]},
@@ -280,6 +284,10 @@ test('exhibits are source-checked and sent to the independent reviewer',async()=
   assert.deepEqual(JSON.parse(requests[2].input).sections[0].reader,mockDraft.reader);
   for(const alter of [
     d=>{delete d.reader},
+    d=>{delete d.reader.comparison},
+    d=>{d.reader.comparison.rows[2].sourceIndexes=[4]},
+    d=>{d.reader.comparison.rows[1].situation='999 additional hotels.'},
+    d=>{d.reader.comparison.title=d.reader.figure.title},
     d=>{d.reader.figure.rows[0].detail='There are 333 districts.'},
     d=>{d.reader.figure.rows[0].sourceIndexes=[2]},
     d=>{d.reader.figure.rows[1].value='83'},
@@ -314,7 +322,13 @@ test('bars require comparable units beside the actual cited observations',()=>{
 test('publication checks depth, a complete standfirst, a reading guide and the final verdict',async()=>{
   const story=await run().promise;
   assert.throws(()=>publicationStandard(story),/reasoning/);
-  story.sections[0].text='The operator checks which hotels contributed to the monthly survey. '.repeat(28);
+  story.sections=Array.from({length:5},(_,i)=>({...story.sections[i%3],text:[0,1,2].map(j=>
+    'Paragraph '+i+' '+j+' '+Array.from({length:80},(_,k)=>'sample'+i+'-'+j+'-'+k).join(' ')).join('\n\n')}));
+  assert.equal(articleSections({public_data:story})[2].comparisonTable.rows.length,3);
+  assert.throws(()=>publicationStandard({...story,sections:story.sections.slice(0,4)}),/reasoning/);
+  const padded=structuredClone(story);
+  padded.sections[3].text=padded.sections[4].text;
+  assert.throws(()=>publicationStandard(padded),/reasoning/);
   assert.doesNotThrow(()=>publicationStandard(story));
   assert.throws(()=>publicationStandard({...story,summary:'An incomplete summary'}),/headline/);
   assert.throws(()=>publicationStandard({...story,verification:{report:'HOLD'}}),/verified/);
@@ -333,7 +347,26 @@ test('illustrations follow their own editions, editorial credits and safe citati
   const page=presentEdition(item);
   const schema=detailSchema(page,'https://indiagully.com')['@graph'][1];
   assert.equal(schema.headline,page.title);
+  assert.equal(schema.image,'https://indiagully.com/images/perspectives/porcelain.jpg');
+  assert.deepEqual(presentEdition(page),page);
   assert.equal(schema.author.name,'India Gully');
   assert.deepEqual(schema.editor.map(p=>p.name),['Arun Manikonda','Pavan Manikonda','Amit Jhingan']);
   assert.deepEqual(schema.citation,['https://example.org/filing']);
+});
+
+test('breakfast design study preserves arrivals and recomputes each rolling peak',async()=>{
+  const {breakfast}=await import('../lib/journal/breakfast.mjs');
+  const morning=breakfast();
+  assert.deepEqual(morning.demand,[8,20,42,68,96,104,88,58,34]);
+  assert.equal(morning.time,'8.45');
+  assert.equal(morning.balance,-8);
+  assert.equal(breakfast(45,16).peak,88);
+  assert.equal(breakfast(60).peak,126);
+  assert.equal(breakfast(30).peak,74);
+  for(let move=0;move<=40;move++){
+    const x=breakfast(45,move);
+    assert.equal(x.arrivals.reduce((a,b)=>a+b),180);
+    assert.equal(x.balance,96-x.peak);
+  }
+  assert.throws(()=>breakfast(45,-1),RangeError);
 });

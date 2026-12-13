@@ -4,15 +4,16 @@ import EditorialLeads from "./editorial-leads";
 import {perspectiveMinutes,presentEdition,archiveSearchText} from "../../lib/perspective-editions.mjs";
 import "./reader.css";
 import {articlePractice} from "../../lib/customer-experience.mjs";
-import Image from "next/image";
+import Cover from "./cover";
 import { siteSection } from "../../lib/website";
 import { pageMeta } from "../../lib/seo.mjs";
 import { published } from "../../lib/cms";
 import { insights } from "../../lib/content.mjs";
-import { Arrow, ContactBand, PageHero } from "../components";
+import { ContactBand } from "../components";
 import Seo from "../seo";
 import { PerspectiveDate } from "./perspective-date";
 import "./perspectives.css";
+import "./journal.css";
 
 export const dynamic = "force-dynamic";
 export function generateMetadata(){return sectionMetadata("/insights",pageMeta("/insights"));}
@@ -47,10 +48,10 @@ export default async function Insights({ searchParams }) {
   return (
     <main id="main">
       <Seo path="/insights" />
-      <PageHero eyebrow={copy["eyebrow-india-gully-perspectives"]} title={<>{copy["questions-worth-asking"]}<br /><em>{copy["decisions-worth-preparing-for"]}</em></>}
-        description={copy["description-practical-perspectives-on-the-commercial-and-operational"]} />
-      <section className="section-pad perspective-archive" id="archive" aria-labelledby="archive-title">
-        <h2 id="archive-title">Perspectives archive</h2>
+      <section className="section-pad perspective-archive ig-volume" id="archive" aria-labelledby="archive-title">
+        <div className="ig-running"><span>India Gully</span><span>The practice journal</span></div>
+        <div className="ig-contents-title"><h1 id="archive-title">Perspectives</h1>
+          <p>{copy["description-practical-perspectives-on-the-commercial-and-operational"]}</p></div>
         <EditorialLeads/>
         <form className="perspective-filters" action="/insights#archive" method="get" role="search" aria-label="Search the Perspectives archive">
           <label>Search articles<input type="search" name="q" defaultValue={query} placeholder="Topic or keyword" maxLength={200} /></label>
@@ -63,14 +64,14 @@ export default async function Insights({ searchParams }) {
         </form>
         <p className="archive-total">{matches.length} {matches.length === 1 ? "article" : "articles"}</p>
         <div className="archive-items">
-          {matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(presentEdition).map(item => <article key={item.slug} className="archive-item">
-            <div className="archive-meta">
-              {item.image && <Image className="archive-cover" src={item.image} alt="" width={200} height={102}
-                unoptimized={item.image.startsWith("/images/generated/")} sizes="(max-width: 680px) 130px, 200px" />}
-              <PerspectiveDate value={item.published_at} /><span>{item.category}</span><span>{perspectiveMinutes(item)} min read</span>
-            </div>
-            <div><h3><Link href={"/insights/" + item.slug}>{item.title}</Link></h3><p>{item.summary}</p></div>
-            <Link className="archive-arrow" href={"/insights/" + item.slug} aria-label={"Read " + item.title}><Arrow /></Link>
+          {matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(presentEdition).map((item,i) => <article key={item.slug} className="archive-item">
+            <Link href={"/insights/"+item.slug} className="ig-cover-link">
+              <Cover item={item} primary={i===0}/>
+              <div><div className="ig-kicker">{item.category}</div>
+                <h2>{item.title}</h2><p>{item.summary}</p>
+                <div className="ig-dateline"><PerspectiveDate value={item.published_at}/><span>{perspectiveMinutes(item)} min read</span></div>
+              </div>
+            </Link>
           </article>)}
         </div>
         {!matches.length && <p>{items.length ? "Try a broader keyword or choose another practice." : "Published Perspectives will appear here."}</p>}
@@ -79,6 +80,13 @@ export default async function Insights({ searchParams }) {
           <span>Page {page} of {pageCount}</span>
           {page < pageCount && <Link href={pageUrl(page + 1)}>Older articles →</Link>}
         </nav>}
+        <div className="ig-methodology" id="editorial">
+          <details><summary>Editorial approach and sources</summary>
+            <p>India Gully publishes Perspectives under the editorial leadership of Arun Manikonda, Pavan Manikonda and Amit Jhingan. The credit applies to the series. Individual articles carry India Gully’s name.</p>
+            <p>Our scheduled market features use AI to research public records and prepare the text. A separate automated review checks the draft, figures and charts against the cited originals before publication. Readers can consult those records at the foot of each feature. The date of each report matters, particularly where projects and trading conditions have since changed.</p>
+            <p>Illustrative cases and cover artwork are editorial studies. They do not depict client assignments. For a correction, please <Link href="/contact?interest=Perspectives">contact the editorial team</Link> with the article title and the relevant record.</p>
+          </details>
+        </div>
       </section>
       <ContactBand />
     </main>
