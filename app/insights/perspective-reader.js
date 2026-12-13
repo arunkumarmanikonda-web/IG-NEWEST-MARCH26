@@ -1,56 +1,90 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import {articlePractice} from '../../lib/customer-experience.mjs';
-import {articleFeature,articleSections,referenceList,perspectiveMinutes} from '../../lib/perspective-editions.mjs';
+import {articleFeature,articleSections,referenceList,perspectiveMinutes,archiveFeature} from '../../lib/perspective-editions.mjs';
 import EditorialLeads from './editorial-leads';
 import PerspectiveFigure,{Notes} from './perspective-figure';
 import {PerspectiveDate} from './perspective-date';
+import {Capacity} from './breakfast-study';
+import Cover from './cover';
 import './reader.css';
+import './journal.css';
 
+function ExhibitTable({table:t}){
+  return <figure className="ig-ledger">
+    <div className="ig-kicker">Working papers</div>
+    <table>
+      <caption>{t.title}</caption>
+      <thead><tr>{t.columns.map(c=><th key={c} scope="col">{c}</th>)}</tr></thead>
+      <tbody>{t.rows.map(([label,...values],i)=><tr key={i}><th scope="row">{label}</th>
+        {values.map((v,j)=><td key={j} data-caption={t.columns[j+1]}>{v}{j===values.length-1&&t.references&&<> <Notes numbers={t.references[i]}/></>}</td>)}</tr>)}</tbody>
+    </table><figcaption>{t.note}</figcaption>
+  </figure>;
+}
+const number=i=>String(i+1).padStart(2,'0');
+function Passage({section:s,i,refs,edition}){
+  const notes=Array.isArray(s.sourceIndexes)?[...new Set(s.sourceIndexes.filter(n=>refs.some(r=>r.n===n)))]:[];
+  const blocks=s.text.split(/\n\s*\n/).filter(Boolean);
+  return <section id={'section-'+i} className="ig-passage">
+    {s.heading&&<><span className="ig-folio" aria-hidden="true">{number(i)}</span><h2>{s.heading}</h2></>}
+    {blocks.map((t,j)=><p key={j}>{t}{j===blocks.length-1&&notes.length>0&&<> <Notes numbers={notes}/></>}</p>)}
+    {!edition&&s.comparisonTable&&<ExhibitTable table={s.comparisonTable}/>}
+    {edition&&<>
+      {s.quote&&<blockquote className="ig-quote-text">{s.quote}</blockquote>}
+      {s.after&&<p>{s.after}</p>}
+      {s.pull&&<aside className="ig-pull">{s.pull}</aside>}
+      {s.insert==='capacity'&&<Capacity/>}
+      {s.image&&<figure className="ig-photograph"><Image width={960} height={560} src={s.image} sizes="(max-width: 900px) 92vw, 770px" alt="A plated meal being served beside the glasses and cutlery of a set table."/><figcaption>{s.caption}</figcaption></figure>}
+      {s.table&&<ExhibitTable table={s.table}/>}
+    </>}
+  </section>
+}
 export default function PerspectiveReader({item,related=[]}){
-  const topic=articlePractice(item), feature=articleFeature(item);
-  const sections=articleSections(item), refs=referenceList(item);
-  const checklist=feature?.checks || [];
-  const generated=item.public_data?.engine==='perspectives';
+  const topic=articlePractice(item),feature=articleFeature(item),edition=archiveFeature(item);
+  const sections=articleSections(item),refs=referenceList(item);
+  const checklist=feature?.checks||[];
   const contact='/contact?interest='+encodeURIComponent(topic.label)+'&message='+encodeURIComponent('I would like to discuss “'+item.title+'” in relation to my project.');
-  return <main id="main" className="ig-reader">
+  const links=<>
+    {feature&&<a href="#decision">{feature.question}</a>}
+    {feature?.figure&&<a href="#exhibit">{feature.figure.title}</a>}
+    {sections.map((s,i)=>s.heading&&<a key={i} href={'#section-'+i}><span>{number(i)}</span>{s.heading}</a>)}
+    {checklist.length>0&&<a href="#actions">{feature.actionsTitle||'Practical checklist'}</a>}
+    {refs.length>0&&<a href="#references">Sources and further reading</a>}
+  </>;
+  return <main id="main" className="ig-reader ig-journal">
     <article>
-      <header className="ig-mast">
-        <div className="ig-kicker"><Link href="/insights#archive">Perspectives</Link><span> / </span><Link href={topic.href}>{topic.label}</Link></div>
-        <h1>{item.title}</h1>
-        <p className="ig-deck">{item.summary}</p>
-        <div className="ig-mast-credit"><EditorialLeads/>
-          <div className="ig-dateline"><PerspectiveDate value={item.published_at}/><span>{perspectiveMinutes(item)} min read</span></div>
+      <header className="ig-front">
+        <div className="ig-running"><Link href="/insights#archive">Perspectives</Link><Link href={topic.href}>{topic.label}</Link></div>
+        <div className="ig-jacket">
+          <div className="ig-front-copy">
+            <div className="ig-kicker">{edition?.series||'Practice journal'}</div>
+            <h1>{item.title}</h1>
+            <p>{item.summary}</p>
+            <div className="ig-dateline"><PerspectiveDate value={item.published_at}/><span>{perspectiveMinutes(item)} min read</span></div>
+          </div>
+          <Cover item={item} primary/>
         </div>
+        <div className="ig-mast-credit"><EditorialLeads/>
+        {edition&&<span className="ig-revision">Expanded edition <br/>13 December 2026</span>}</div>
       </header>
+      <details className="ig-jump"><summary>In this Perspective</summary><nav aria-label="Article sections">{links}</nav></details>
       <div className="ig-reading-grid">
-        <aside className="ig-index"><nav aria-label="In this Perspective"><div className="ig-kicker">In this Perspective</div>
-          {feature&&<a href="#decision">{feature.question}</a>}
-          {feature?.figure&&<a href="#exhibit">{feature.figure.title}</a>}
-          {sections.map((s,i)=>s.heading&&<a key={i} href={'#section-'+i}>{s.heading}</a>)}
-          {checklist.length>0&&<a href="#actions">Practical checklist</a>}
-          {refs.length>0&&<a href="#references">Sources</a>}
-        </nav></aside>
+        <aside className="ig-index"><nav aria-label="In this Perspective"><div className="ig-kicker">In this Perspective</div>{links}</nav></aside>
         <div className="ig-story">
           {feature&&<section id="decision" className="ig-opening">
             <h2>{feature.question}</h2><p>{feature.answer} <Notes numbers={feature.references}/></p>
+            {edition?.intro?.map((t,i)=><p key={i}>{t}</p>)}
           </section>}
           {feature?.figure&&<div id="exhibit"><PerspectiveFigure figure={feature.figure}/></div>}
-          {sections.map((s,i)=><section key={i} id={'section-'+i} className="ig-passage">
-            {s.heading&&<h2>{s.heading}</h2>}
-            {s.text.split(/\n\s*\n/).filter(Boolean).map((t,j)=><p key={j}>{t}</p>)}
-            <Notes numbers={Array.isArray(s.sourceIndexes)?[...new Set(s.sourceIndexes.filter(n=>refs.some(r=>r.n===n)))]:[]}/>
-          </section>)}
-          {feature?.example&&<section className="ig-passage"><h2>{feature.exampleTitle}</h2><p>{feature.example}</p></section>}
+          {sections.map((s,i)=><Passage key={i} section={s} i={i} refs={refs} edition={edition}/>)}
           {checklist.length>0&&<section id="actions" className="ig-actions">
-            <div className="ig-kicker">Practical checklist</div>
+            <div className="ig-kicker">{feature.actionsTitle||'Practical checklist'}</div>
             <ol>{checklist.map((v,i)=><li key={i}>{v}</li>)}</ol>
           </section>}
           {refs.length>0&&<section id="references" className="ig-sources">
-            <h2>Sources</h2>
-            <ol>{refs.map(s=><li id={'source-'+s.n} key={s.n} value={s.n}><a href={s.url} rel="external">{s.title}</a> · <PerspectiveDate value={s.date}/></li>)}</ol>
+            <h2>Sources and further reading</h2>
+            <ol>{refs.map(s=><li id={'source-'+s.n} key={s.n} value={s.n}><a href={s.url} rel="external">{s.title}</a>{s.date&&<> · <PerspectiveDate value={s.date}/></>}</li>)}</ol>
           </section>}
-          {generated&&<p className="ig-method">India Gully uses AI-assisted research and a separate automated fact-check against the original sources. The findings reflect the documents available on the publication date.</p>}
-          {item.public_data?.image?.startsWith('/images/generated/')&&<p className="ig-method">The archive image is an AI-generated illustration.</p>}
           <section className="ig-discuss"><h2>{topic.cta}</h2>
             <Link className="button" href={contact}>Discuss this Perspective →</Link>
             <Link className="text-link" href={topic.href}>Explore {topic.label} →</Link>
@@ -59,7 +93,8 @@ export default function PerspectiveReader({item,related=[]}){
       </div>
     </article>
     {!!related.length&&<section className="ig-reading-next"><h2>Further reading</h2>
-      <div>{related.map(r=><Link key={r.slug} href={'/insights/'+r.slug}><span className="ig-kicker">{articlePractice(r).label}</span><strong>{r.title}</strong></Link>)}</div>
+      <div>{related.map(r=><Link key={r.slug} href={'/insights/'+r.slug}><Cover item={r}/><span className="ig-kicker">{articlePractice(r).label}</span><strong>{r.title}</strong></Link>)}</div>
     </section>}
+    <Link href="/insights#editorial" className="ig-policy-link">Editorial approach and sources</Link>
   </main>;
 }

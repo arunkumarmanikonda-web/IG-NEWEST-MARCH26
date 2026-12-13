@@ -1,3 +1,4 @@
+import {HotelPlans} from './breakfast-study';
 import QuoteComparison from './quote-comparison';
 
 const icons={
@@ -15,15 +16,6 @@ const icons={
 };
 function Icon({name}){return <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]||icons.record}</svg>}
 
-function Routes(){
-  return <div className="ig-routes">{[
-    ['Guest route',['guests','Arrival'],['meal','Breakfast'],['door','Departure']],
-    ['Service route',['bell','Kitchen pass'],['meal','Buffet'],['clean','Dish return']],
-  ].map(([name,...stops])=><div key={name}><strong>{name}</strong><div className="ig-track">{stops.map(([icon,label])=>
-    <div key={label}><Icon name={icon}/><span>{label}</span></div>)}</div></div>)}
-    <p>Where could a returning trolley cross the queue for breakfast?</p>
-  </div>;
-}
 function Bridge(){
   return <div className="ig-bridge"><div><span>Rent invoiced</span><b>₹10 lakh</b></div>
     <svg viewBox="0 0 300 42" preserveAspectRatio="none" aria-hidden="true"><path d="M150 0v8q0 10-12 10H85q-10 0-10 10v14m75-34q0 10 12 10h53q10 0 10 10v14" stroke="currentColor" strokeWidth="1.5" fill="none"/></svg>
@@ -54,9 +46,9 @@ export default function PerspectiveFigure({figure:f}){
   if(!f)return null;
   const numbers=[...new Set(f.rows?.flatMap(r=>r.sourceIndexes||[])||[])];
   return <figure className="ig-exhibit">
-    <div className="ig-kicker">{f.type==='quotes'?'Interactive example':f.type==='bridge'||f.type==='routes'?'Worked example':f.type==='bars'||f.type==='hotels'?'The evidence':'Decision guide'}</div>
+    <div className="ig-kicker">{f.type==='quotes'?'Interactive example':f.type==='bridge'?'Worked example':f.type==='plan'?'Design study':f.type==='bars'||f.type==='hotels'?'The evidence':'Decision guide'}</div>
     <h2>{f.title}</h2>
-    {f.type==='quotes'?<QuoteComparison/>:f.type==='routes'?<Routes/>:f.type==='bridge'?<Bridge/>:<Rows figure={f}/>}
+    {f.type==='quotes'?<QuoteComparison/>:f.type==='plan'?<HotelPlans/>:f.type==='bridge'?<Bridge/>:<Rows figure={f}/>}
     <figcaption>{f.caption} <Notes numbers={numbers}/></figcaption>
   </figure>;
 }
