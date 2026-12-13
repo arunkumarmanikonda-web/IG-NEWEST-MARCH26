@@ -87,13 +87,6 @@ export default function JournalIndex({params,records,archived=false}){
           <p>Revisit past features, explore the working papers and download previous editions with your India Gully account.</p></div>
           <Link prefetch={false} href="/insights/archive" className="button">Open archive →</Link>
         </aside>}
-        <div className="ig-methodology" id="editorial">
-          <details><summary>Editorial approach and sources</summary>
-            <p>India Gully publishes Perspectives under the editorial leadership of Arun Manikonda, Pavan Manikonda and Amit Jhingan. The credit applies to the series. Individual articles carry India Gully’s name.</p>
-            <p>Our scheduled market features use AI to research public records and prepare the text. A separate automated review checks the draft, figures and charts against the cited originals before publication. Readers can consult those records at the foot of each feature. The date of each report matters, particularly where projects and trading conditions have since changed.</p>
-            <p>Illustrative cases and cover artwork are editorial studies. They do not depict client assignments. For a correction, please <Link href="/contact?interest=Perspectives">contact the editorial team</Link> with the article title and the relevant record.</p>
-          </details>
-        </div>
       </section>
       <ContactBand />
     </main>

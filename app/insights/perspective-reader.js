@@ -123,6 +123,6 @@ export default function PerspectiveReader({item,related=[],archived=false}){
     {!!related.length&&<section className="ig-reading-next"><h2>Further reading</h2>
       <div>{related.map(r=><Link key={r.slug} href={'/insights/'+r.slug}><Cover item={r}/><span className="ig-kicker">{articlePractice(r).label}</span><strong>{r.title}</strong></Link>)}</div>
     </section>}
-    <Link href="/insights/archive" prefetch={false} className="ig-policy-link">Browse the members’ archive</Link> · <Link href="/insights#editorial" className="ig-policy-link">Editorial approach and sources</Link>
+    <Link href="/insights/archive" prefetch={false} className="ig-archive-link">Browse the members’ archive <span aria-hidden="true">→</span></Link>
   </main>;
 }

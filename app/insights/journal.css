@@ -42,7 +42,9 @@
 .ig-journal tbody th{font-weight:600}
 .ig-journal tbody tr:nth-child(even){background:#f8f6f1}
 .ig-reading-next .ig-art{margin:10px 0 18px;aspect-ratio:1.35;object-position:50% 45%}
-.ig-policy-link{display:inline-block;color:#6a5e49;font-size:13px;margin-top:40px;text-decoration:underline;text-underline-offset:3px}
+.ig-journal .ig-archive-link{display:inline-flex;align-items:center;gap:12px;margin-top:36px;padding:10px 0 7px;border-bottom:1px solid #b89a65;color:#102b3b;font:600 14px/1.5 var(--sans)}
+.ig-archive-link span{color:#82652c;font-size:18px}
+.ig-journal .ig-archive-link:hover{border-color:currentColor}
 .ig-options,.ig-reset{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 16px}
 .ig-options button,.ig-reset button{padding:10px 12px;background:none;border:1px solid #91826a;color:#332c24;flex:1;font:600 13px/1.3 var(--sans);min-height:44px}
 .ig-options button[aria-pressed=true],.ig-options button:hover,.ig-reset button:hover{background:#23262a;color:white;border-color:#23262a}
@@ -68,7 +70,7 @@
 .ig-times{padding-top:10px;white-space:nowrap}
 .ig-entries{font-weight:400;color:#60563e}
 .ig-reset{margin-top:20px}
-.ig-capacity summary,.ig-methodology summary,.ig-jump summary{cursor:pointer;padding:14px 0;font-weight:600;line-height:1.5}
+.ig-capacity summary,.ig-jump summary{cursor:pointer;padding:14px 0;font-weight:600;line-height:1.5}
 .ig-volume .ig-contents-title{display:flex;align-items:center;justify-content:space-between;gap:38px;padding:25px 0 12px}
 .ig-volume .ig-contents-title h1{font:400 clamp(66px,8.7vw,142px)/1.04 var(--serif);letter-spacing:-.06em}
 .ig-volume .ig-contents-title p{max-width:380px;font-size:19px;color:#534e44}
@@ -86,9 +88,6 @@
 .ig-volume .archive-item:first-child .ig-cover-link p{color:#efe4d0}
 .ig-volume .ig-cover-link p{margin:0;font:400 19px/1.55 var(--serif);text-align:left}
 .ig-volume .archive-item:not(:first-child) .ig-art{aspect-ratio:1.45}
-.ig-methodology{padding:26px 0;max-width:800px;font-size:16px}
-.ig-methodology p{margin:15px 0}
-.ig-methodology a{text-decoration:underline}
 @media(max-width:980px){
  .ig-jacket{grid-template-columns:1fr 45%}
  .ig-front-copy{padding:28px}
@@ -129,7 +128,7 @@
  .ig-volume .archive-item:first-child .ig-art{aspect-ratio:1.3}
 }
 @media print{
- .ig-journal .ig-index,.ig-jump,.ig-policy-link,.ig-reset,.ig-model-inputs{display:none}
+ .ig-journal .ig-index,.ig-jump,.ig-journal .ig-archive-link,.ig-reset,.ig-model-inputs{display:none}
  .ig-journal .ig-jacket,.ig-journal .ig-exhibit,.ig-journal table{print-color-adjust:exact}
  .ig-journal .ig-jacket{display:grid;grid-template-columns:1fr 40%}
  .ig-journal .ig-reading-grid{display:block}
