@@ -414,3 +414,12 @@ test('a writer timeout keeps research and cannot skip the audit on resumption',a
  assert.match(restored.verification.report,/^VERIFIED/);
  assert.equal(remaining.length,0);
 });
+
+test('quota refusal preserves only the retry classification and delay',async()=>{
+ const fetcher=async()=>Response.json({error:{code:'insufficient_quota',message:'sensitive data'}},{status:429,headers:{'Retry-After':'31'}});
+ await assert.rejects(generatePerspective({...base,staged:true,fetcher}),e=>{
+   assert.deepEqual(e.limit,{reason:'quota',seconds:31});
+   assert.ok(!JSON.stringify(e).includes('sensitive data'));
+   return true;
+ });
+});

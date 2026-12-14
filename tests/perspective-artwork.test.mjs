@@ -131,3 +131,15 @@ test('missing permission or an unrecoverable image puts the draft on hold, never
  }
  assert.deepEqual(actions,['hold','hold']);
 });
+
+test('two provider refusals are returned for retry without approving or dropping an illustration',async()=>{
+ const calls=[];
+ const rpc=async(_,payload)=>{calls.push(payload);return true};
+ const fetcher=async()=>Response.json({error:{code:'rate_limit_exceeded',message:'private'}},{status:429});
+ const run={article,lease:'example',run_id:'test',queue_version:1,frames:[],feedback:{},attempts:[0,0,0,0],plan:{scenes:['a','b','c','d']}};
+ const response=await advanceArtwork({config,rpc,run,fetcher});
+ assert.deepEqual(response,{status:'waiting'});
+ assert.equal(calls.at(-1).action,'backoff');
+ assert.deepEqual(calls.at(-1).declined,[0,1]);
+ assert.ok(!JSON.stringify(calls).includes('private'));
+});
