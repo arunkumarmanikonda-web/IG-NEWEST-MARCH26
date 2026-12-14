@@ -426,7 +426,7 @@ test('quota refusal preserves only the retry classification and delay',async()=>
 
 test('a suggestion cannot replace the assignment, and the reviewer classifies the underlying business independently',async()=>{
  const assignment={practice:'Retail',industry:'Consumer retail',round:1,brief:'Mall lease decisions.'};
- const settings={assignment,staged:true,preferredTopic:'Choose a hotel',practiceOrder:['Hospitality']};
+ const settings={assignment,staged:true,preferredTopic:'Choose a hotel',practiceOrder:['Hospitality'],audienceInterests:['Hospitality','Retail']};
  await assert.rejects(run({settings}).promise,/outside this publication cycle/);
  const draft=changed(d=>{
    d.selectedCandidate=2;
@@ -439,6 +439,9 @@ test('a suggestion cannot replace the assignment, and the reviewer classifies th
  assert.equal(article.industry,assignment.industry);
  assert.equal(article.verification.industry,assignment.industry);
  assert.equal(JSON.parse(ok.requests[0].input).assignment.industry,'Consumer retail');
+ assert.deepEqual(JSON.parse(ok.requests[0].input).audienceInterests,['Retail']);
+ assert.match(ok.requests[0].instructions,/Search only within the assigned practice and industry/);
+ assert.doesNotMatch(ok.requests[0].instructions,/across multiple practices/);
  const review=JSON.parse(ok.requests[2].input);
  assert.equal(review.assignment,undefined);
  assert.equal(review.topicSuggestion,undefined);
