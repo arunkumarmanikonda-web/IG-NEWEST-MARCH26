@@ -3,7 +3,6 @@ import {horecaCategories} from "../../../lib/horeca-categories.mjs";
 import Link from "next/link";
 import { accountContext } from "../../../lib/supabase/server";
 import { readPerspectiveCoverage } from "../../../lib/perspectives-coverage";
-import { researchOrder } from "../../../lib/perspectives-rotation.mjs";
 import Rehearsal from "./rehearsal";
 import Schedule from "./schedule";
 import "./workspace.css";
@@ -25,11 +24,11 @@ function ReleaseDesk({inventory,settings}) {
     <h3>Publication reserve · {count} of {target} ready</h3>
     {overdue&&<p role="alert">The scheduled release is overdue. Review the preparation stages and editorial runs below.</p>}
     {last&&<p>Last published · <Link href={'/insights/'+last.slug}>{last.title}</Link> · {formatDate(last.published_at)}{last.reserve?' · From reserve':''}</p>}
-    <p>The lead starts 36 hours ahead. When it is unavailable at release, the earliest expiring eligible reserve takes its place. A ready edition has passed source review, visual review and a PDF proof.</p>
+    <p>The lead starts 36 hours ahead. If the lead is unavailable, the first eligible reserve in the rotation takes its place. The skipped practice keeps its turn. A ready edition has passed source review, visual review and a PDF proof.</p>
     {items.length>0&&<div className="table-scroll"><table className="workspace-table">
       <thead><tr><th>Edition</th><th>Title</th><th>Stage</th><th>Images</th><th>PDF proof</th><th>Eligible until</th></tr></thead>
       <tbody>{items.map(i=><tr key={i.id}><td>{i.lane?'Reserve '+i.lane:'Scheduled lead'}</td>
-        <td>{i.title||'Topic selection'}</td><td>{i.ready?'Ready':i.ready_at?'Expired':i.stage}</td>
+        <td>{i.title||'Topic selection'}{i.practice&&<div>{i.practice} · {i.industry}</div>}</td><td>{i.ready?'Ready':i.ready_at?'Expired':i.stage}</td>
         <td>{i.images} / 4</td><td>{i.pdf?'Passed':'Pending'}</td><td>{i.valid_until?formatDate(i.valid_until):'—'}</td>
       </tr>)}</tbody>
     </table></div>}
@@ -79,7 +78,8 @@ export default async function IntelligencePage({searchParams}) {
     horecaCatalogue().catch(()=>null),
     readPerspectiveCoverage().catch(()=>null),
   ]);
-  const order=editorial ? researchOrder(editorial.coverage,settings.preferred_topic) : [];
+  const rotation=data.inventory?.rotation||[];
+  const next=rotation.find(row=>!row.published);
   const topics = [...new Set(runs.flatMap(run => (run.candidates || []).map(item => item.topic)).filter(Boolean))];
   return <div className="intelligence-workspace">
     <header className="module-heading"><div><h2>Perspectives &amp; Gullu</h2>
@@ -89,13 +89,22 @@ export default async function IntelligencePage({searchParams}) {
       settings={settings} nextRun={formatDate(settings.next_at)} topics={topics} />
     <ReleaseDesk inventory={data.inventory} settings={settings}/>
     <section className="workspace-card" id="practice-coverage">
-      <h3>Perspectives by practice</h3>
+      <h3>Practice and industry rotation</h3>
+      {next ? <>
+        <p>Cycle {next.round} · {rotation.filter(row=>row.published).length} of {rotation.length} published</p>
+        <p>{settings.enabled?'Next priority':'Next when resumed'} · <strong>{next.practice}</strong> · {next.industry}</p>
+        <p>Each practice and industry appears once per cycle. A saved topic can guide research within the assignment. Only publication completes a turn.</p>
+        <div className="table-scroll"><table className="workspace-table">
+          <thead><tr><th>Practice</th><th>Industry</th><th>Publication</th><th>Ready reserve</th></tr></thead>
+          <tbody>{rotation.map(row=><tr key={row.practice}>
+            <td>{row.practice}</td><td>{row.industry}</td>
+            <td>{row.published?'Published':row===next?'Next':'Upcoming'}</td>
+            <td>{data.inventory.items.some(i=>i.lane>0&&i.round===row.round&&i.practice===row.practice&&i.industry===row.industry&&i.ready&&i.images===4&&i.pdf)?'Ready':'—'}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </> : <p role="status">The next editorial assignment is unavailable.</p>}
+      <h3>All published Perspectives</h3>
       {editorial ? <>
-        {settings.enabled && <p>{settings.preferred_topic
-          ? <>The saved topic takes priority. Clear it to resume the practice rotation.</>
-          : <>First research priority · <strong>{order[0]}</strong></>}</p>}
-        <p>Practices without an article come first, followed by those covered least recently.
-          If a story lacks fresh evidence, research moves to the next practice. Each article needs independent verification before publication.</p>
         <div className="table-scroll"><table className="workspace-table">
           <thead><tr><th>Practice</th><th>Published articles</th><th>Last published</th></tr></thead>
           <tbody>{editorial.coverage.map(row=><tr key={row.slug}>

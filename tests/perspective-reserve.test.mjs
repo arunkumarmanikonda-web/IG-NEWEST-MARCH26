@@ -135,3 +135,112 @@ test('throttling saves a live checkpoint, returns declined image attempts and pr
   assert.deepEqual(restored.attempts,[0,1,0,0]);
  }finally{await db.close()}
 });
+
+const applyRotation=async db=>{
+ await db.exec('reset role');
+ await db.exec(await readFile('supabase/migrations/20261214154323_perspective_practice_industry_rotation.sql','utf8'));
+ await db.exec('set role anon');
+};
+const adminSQL=async(db,q)=>{
+ await db.exec('reset role');try{return (await db.query(q)).rows}finally{await db.exec('set role anon')}
+};
+const illustrate=async(db,job,title,practice='Hospitality')=>(await db.query(
+ "select public.ig_test_illustrated('test',$1::jsonb,$2::jsonb) x",
+ [JSON.stringify(job),JSON.stringify({title,summary:'Editorial fixture',practice,body:title.repeat(22),sources:[{},{}],verification:{report:'VERIFIED\nReview fixture'}})]
+)).rows[0].x;
+
+test('existing debt special and three approved reserves migrate without changing their proofs or release date',async()=>{
+ const db=new PGlite();
+ try{
+  const rpc=await fixture(db);
+  const claim=()=>rpc(null,{action:'claim',queue_version:1});
+  await db.exec(`reset role;
+   insert into ig_public_content(id,kind,slug,title,public_data) values(gen_random_uuid(),'article','gem-invoice-treds-payroll-working-capital','Debt special','{"sector":"Debt & Special Situations","industry":"Industrial manufacturing"}');
+   insert into ig_private.perspective_runs(status,content_id,finished_at) select 'published',id,now() from ig_public_content;
+   update ig_private.intelligence_settings set next_at=now()+interval '6 days'; set role anon;`);
+  for(const p of ['Entertainment & Destinations','Real Estate Listings & Advisory','Retail & Leasing']){
+    await illustrate(db,await claim(),'Edition about '+p,p);
+  }
+  const checks='select q.run_id,q.proof,q.valid_until,q.manifest,i.next_at from ig_private.perspective_queue q cross join ig_private.intelligence_settings i order by slot';
+  const before=await adminSQL(db,checks);
+  await applyRotation(db);
+  assert.deepEqual(await adminSQL(db,checks),before);
+  assert.equal(await claim(),null);
+  const plan=await adminSQL(db,'select * from ig_private.perspective_plan() where is_current order by priority');
+  assert.equal(plan.length,7);assert.equal(plan[0].completed,true);
+  assert.equal(plan[1].industry_name,'Visitor attractions');
+  await adminSQL(db,"update ig_private.intelligence_settings set next_at=now(),preferred_topic='More hotels'");
+  assert.ok((await claim()).slug.includes('entertainment'));
+  const fill=await claim();
+  assert.equal(fill.assignment.practice,'Hospitality & Project Delivery');
+  assert.equal((await adminSQL(db,"select count(*) n from ig_private.perspective_runs where status='ready'"))[0].n,2);
+ }finally{await db.close()}
+});
+
+test('twenty-one releases cover each practice and industry once per round despite held attempts and topic hints',async()=>{
+ const db=new PGlite();
+ try{
+  const rpc=await fixture(db);await applyRotation(db);
+  const claim=()=>rpc(null,{action:'claim',queue_version:1});
+  await assert.rejects(db.query('select * from ig_private.perspective_plan()'),/permission denied/);
+  await adminSQL(db,"update ig_private.intelligence_settings set preferred_topic='Hotel management contracts'");
+  const first=await claim();
+  const wrong={industry:'Hotels and lodging',practice:first.assignment.practice,verification:{industry:'Hotels and lodging'}};
+  await assert.rejects(rpc(null,{action:'queue_art',run_id:first.run_id,lease:first.lease,article:wrong}),/outside assigned/);
+  await rpc(null,{action:'hold',run_id:first.run_id,lease:first.lease,error:'Missing evidence'});
+  await adminSQL(db,"update ig_private.perspective_runs set finished_at=now()-interval '10 minutes'");
+  for(let n=0;n<21;n++){
+    await db.exec("reset role;update ig_private.intelligence_settings set next_at=now();update ig_private.perspective_runs set started_at=now()-interval '48 hours';set role anon;");
+    const job=await claim();
+    assert.equal(job.assignment.round,1+Math.floor(n/7));
+    if(!n)assert.deepEqual(job.assignment,first.assignment);
+    const outcome=await illustrate(db,job,'Cohort story '+n);
+    assert.ok(outcome.slug);
+    assert.equal((await adminSQL(db,'select ig_private.release_perspective() result'))[0].result,null);
+  }
+  const grouped=await adminSQL(db,"select count(*) total,count(distinct public_data->>'sector') practices,count(distinct public_data->>'industry') industries from ig_public_content group by public_data->>'rotationRound'");
+  assert.equal(grouped.length,3);
+  assert.ok(grouped.every(x=>x.total===7&&x.practices===7&&x.industries===7));
+ }finally{await db.close()}
+});
+
+test('lead and backup alternate through two cycles without draining the three different reserves',async()=>{
+ const db=new PGlite();
+ try {
+  const rpc=await fixture(db);await applyRotation(db);
+  const claim=()=>rpc(null,{action:'claim',queue_version:1});
+  await adminSQL(db,"update ig_private.intelligence_settings set next_at=now()+interval '6 days'");
+  for(let i=0;i<3;i++)await illustrate(db,await claim(),'Standby number '+i);
+  for(let i=0;i<14;i++){
+    await db.exec(`reset role;
+      update ig_private.perspective_runs set started_at=now()-interval '48 hours',finished_at=case when status='held' then now()-interval '46 hours' else finished_at end;
+      update ig_private.intelligence_settings set next_at=now()+interval '1 day';
+      set role anon;`);
+    const lead=await claim();
+    assert.equal(lead.purpose,'feature');
+    const reserve=await adminSQL(db,"select rotation_round,practice,industry from ig_private.perspective_queue where slot>0 and ready_at is not null");
+    assert.equal(new Set(reserve.map(row=>row.practice)).size,3);
+    assert.equal(new Set(reserve.map(row=>row.industry)).size,3);
+    assert.ok(reserve.some(row=>row.rotation_round===lead.assignment.round&&row.industry===lead.assignment.industry));
+    if(i%2===0)await illustrate(db,lead,'Weekly feature '+i);
+    await db.exec(`reset role;
+      update ig_private.intelligence_settings set next_at=now();
+      update ig_private.perspective_queue set due=(select next_at from ig_private.intelligence_settings) where slot=0;
+      set role anon;`);
+    const result=await claim();
+    assert.equal(result.stage,'released');
+    assert.match(result.slug,i%2===0?/weekly-feature/:/standby-number/);
+    assert.equal((await adminSQL(db,"select count(*) n from ig_private.perspective_queue where ready_at is not null"))[0].n,2);
+    // A retired standby observes the normal hold cooldown. Model the next worker tick.
+    if(i%2===0)assert.equal(await claim(),null);
+    await adminSQL(db,"update ig_private.perspective_runs set finished_at=now()-interval '5 minutes' where status='held'");
+    const next=await claim();
+    assert.equal(next.purpose,'reserve');
+    await illustrate(db,next,'Standby number '+(i+3));
+    assert.equal(await claim(),null);
+  }
+  const cycles=await adminSQL(db,"select count(*) total,count(distinct public_data->>'sector') practices,count(distinct public_data->>'industry') industries from ig_public_content group by public_data->>'rotationRound'");
+  assert.equal(cycles.length,2);
+  assert.ok(cycles.every(row=>row.total===7&&row.practices===7&&row.industries===7));
+ }finally{await db.close()}
+});
