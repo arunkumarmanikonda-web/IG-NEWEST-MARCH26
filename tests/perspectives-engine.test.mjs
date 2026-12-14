@@ -401,3 +401,16 @@ test('one issuer cannot enter the queue without fresh research and independent c
  assert.deepEqual(reviewed.sources.map(s=>s.url),urls);
  assert.match(reviewed.verification.report,/VERIFIED/);
 });
+
+test('a writer timeout keeps research and cannot skip the audit on resumption',async()=>{
+ const steps=[result('3 districts.',urls)];
+ const {checkpoint}=await generatePerspective({...base,staged:true,fetcher:async()=>{
+   if(steps.length)return steps.shift();
+   throw new DOMException('timeout','TimeoutError');
+ }});
+ assert.ok(checkpoint.writeAgain);
+ const remaining=[result(JSON.stringify(mockDraft)),result('VERIFIED\nAll original sources checked.',urls)];
+ const restored=await generatePerspective({...base,staged:true,resume:checkpoint,fetcher:async()=>remaining.shift()});
+ assert.match(restored.verification.report,/^VERIFIED/);
+ assert.equal(remaining.length,0);
+});

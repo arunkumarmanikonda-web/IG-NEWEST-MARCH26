@@ -16,6 +16,26 @@ function formatDate(value, withTime = true) {
   return withTime ? dates.format(date) + " IST" : date.toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 }
 
+function ReleaseDesk({inventory,settings}) {
+  if(!inventory)return null;
+  const {items,target,last}=inventory;
+  const count=items.filter(i=>i.lane>0&&i.ready&&i.pdf&&i.images===4).length;
+  const overdue=settings.enabled&&Date.parse(settings.next_at)<Date.now()-120000;
+  return <section className="workspace-card" id="publication-reserve">
+    <h3>Publication reserve · {count} of {target} ready</h3>
+    {overdue&&<p role="alert">The scheduled release is overdue. Review the preparation stages and editorial runs below.</p>}
+    {last&&<p>Last published · <Link href={'/insights/'+last.slug}>{last.title}</Link> · {formatDate(last.published_at)}{last.reserve?' · From reserve':''}</p>}
+    <p>The lead starts 36 hours ahead. When it is unavailable at release, the earliest expiring eligible reserve takes its place. A ready edition has passed source review, visual review and a PDF proof.</p>
+    {items.length>0&&<div className="table-scroll"><table className="workspace-table">
+      <thead><tr><th>Edition</th><th>Title</th><th>Stage</th><th>Images</th><th>PDF proof</th><th>Eligible until</th></tr></thead>
+      <tbody>{items.map(i=><tr key={i.id}><td>{i.lane?'Reserve '+i.lane:'Scheduled lead'}</td>
+        <td>{i.title||'Topic selection'}</td><td>{i.ready?'Ready':i.ready_at?'Expired':i.stage}</td>
+        <td>{i.images} / 4</td><td>{i.pdf?'Passed':'Pending'}</td><td>{i.valid_until?formatDate(i.valid_until):'—'}</td>
+      </tr>)}</tbody>
+    </table></div>}
+  </section>;
+}
+
 function ConversationHistory({ turns }) {
   const sessions = new Map();
   for (const turn of turns) {
@@ -67,6 +87,7 @@ export default async function IntelligencePage({searchParams}) {
       <Link className="module-link" href="/insights">View published Perspectives ↗</Link></header>
     <Schedule key={[settings.enabled, settings.cadence_days, settings.preferred_topic].join("|")}
       settings={settings} nextRun={formatDate(settings.next_at)} topics={topics} />
+    <ReleaseDesk inventory={data.inventory} settings={settings}/>
     <section className="workspace-card" id="practice-coverage">
       <h3>Perspectives by practice</h3>
       {editorial ? <>

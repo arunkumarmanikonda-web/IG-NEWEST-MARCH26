@@ -66,3 +66,39 @@ test('private reserve, due release, duplicate suppression and refill',async()=>{
    assert.equal((await admin("select * from ig_private.perspective_runs where status='ready'")).length,3);
  }finally{await db.close()}
 });
+
+test('independent release clock skips expired stock, held leads and drafts, and respects a pause',async()=>{
+ const db=new PGlite();
+ try {
+  const rpc=await fixture(db);
+  const claim=()=>rpc(null,{action:'claim',queue_version:1});
+  await db.exec(`reset role;
+    create function ig_private.allowed(text) returns boolean language sql as $$select true$$;
+    create function ig_private.scope_allowed(text,text) returns boolean language sql as $$select true$$;
+    create table ig_private.gullu_reports(period_start date,recipient text,status text);
+    alter table ig_private.gullu_turns add column question text,add column answer text, add column follow_up boolean,add column enquiry_id uuid;
+    alter table ig_audit add column actor_id uuid;
+    create schema auth;
+    create function auth.uid() returns uuid language sql as $$select null::uuid$$;`);
+  await db.exec(await readFile('supabase/migrations/20261214104309_journal_readiness.sql','utf8'));
+  const desk=async()=> (await db.query("select public.ig_intelligence_admin('{}') as d")).rows[0].d.inventory;
+  await db.exec("update ig_private.intelligence_settings set next_at=now()+interval '4 days'");
+  for(const n of [1,2]){
+    const job=await claim();
+    await db.query("select public.ig_test_illustrated('test',$1::jsonb,$2::jsonb)",[JSON.stringify(job),JSON.stringify({title:'Standby number '+n,summary:'A summary',practice:'Hospitality',body:('Edition '+n).repeat(25),sources:[{},{}],verification:{report:'VERIFIED\nApproved.'}})]);
+  }
+  const before=await desk();
+  assert.equal(before.items.filter(i=>i.ready&&i.pdf&&i.images===4).length,2);
+  assert.ok(!JSON.stringify(before).includes('VERIFIED'));
+  await db.exec("update ig_private.perspective_queue set valid_until=now()-interval '1 hour' where slot=1;update ig_private.intelligence_settings set next_at=now(),enabled=false");
+  const release=async()=> (await db.query('select ig_private.release_perspective() as r')).rows[0].r;
+  assert.equal(await release(),null);
+  await db.exec('update ig_private.intelligence_settings set enabled=true');
+  assert.match((await release()).slug,/standby-number-2/);
+  assert.equal(await release(),null);
+  assert.equal((await desk()).last.reserve,true);
+  assert.equal((await db.query('select count(*)::int as n from ig_private.perspective_frames')).rows[0].n,4);
+  await db.exec('create or replace function ig_private.allowed(text) returns boolean language sql as $$select false$$');
+  await assert.rejects(desk(),/Publication administration required/);
+ }finally{await db.close()}
+});
