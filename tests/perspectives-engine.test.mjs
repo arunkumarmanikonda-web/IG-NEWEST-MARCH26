@@ -370,3 +370,34 @@ test('breakfast design study preserves arrivals and recomputes each rolling peak
   }
   assert.throws(()=>breakfast(45,-1),RangeError);
 });
+
+test('a checkpoint preserves the objection and requires another live audit of corrected text',async()=>{
+ const deferred=await run({settings:{staged:true},verdict:'HOLD'}).promise;
+ assert.match(deferred.checkpoint.objection,/^HOLD/);
+ assert.equal(deferred.verification,undefined);
+ assert.ok(!JSON.stringify(deferred).includes('api_key'));
+ const corrected=changed(d=>{d.summary='The local survey supports a scoped comparison, subject to its sampling limits.';});
+ const steps=[result('The original supports this scope.',urls),result(JSON.stringify(corrected)),
+  result('VERIFIED\nThe new evidence resolves the objection.',urls,urls,'resp_final')];
+ const resumed=await generatePerspective({...base,staged:true,resume:deferred.checkpoint,fetcher:async()=>steps.shift()});
+ assert.match(resumed.verification.initialReview,/^HOLD/);
+ assert.equal(resumed.verification.providerResponseIds.at(-1),'resp_final');
+ assert.equal(resumed.verification.kind,'feature');
+ assert.equal(resumed.summary,corrected.summary);
+ await assert.rejects(generatePerspective({...base,staged:true,resume:deferred.checkpoint,now:new Date('2026-11-19T03:00:00Z')}),/stale/);
+});
+test('reserve articles require a dated case and a separate durability review',async()=>{
+ const {promise,requests}=run({settings:{staged:true,reserve:true}});
+ assert.equal((await promise).verification.kind,'reserve');
+ assert.match(requests[2].instructions,/durable case/);
+ assert.match(requests[1].instructions,/separate domains/);
+});
+test('one issuer cannot enter the queue without fresh research and independent corroboration',async()=>{
+ const {checkpoint}=await run({settings:{staged:true},addresses:[urls[0],'https://tourism.gov.in/same']}).promise;
+ assert.match(checkpoint.validation,/independent publishers/);
+ const fixed=changed(d=>{d.sources[1].researchId=3});
+ const steps=[result('Original corroboration for 3 districts.',urls),result(JSON.stringify(fixed)),result('VERIFIED\nChecked both.',urls)];
+ const reviewed=await generatePerspective({...base,staged:true,resume:checkpoint,fetcher:async()=>steps.shift()});
+ assert.deepEqual(reviewed.sources.map(s=>s.url),urls);
+ assert.match(reviewed.verification.report,/VERIFIED/);
+});

@@ -4,9 +4,10 @@ begin;
 create function public.ig_test_illustrated(k text, initial jsonb, a jsonb) returns jsonb language plpgsql as $$
 declare job jsonb; files jsonb='[]'; pixels bytea; idx int;
 begin
+ a=jsonb_set(a,'{verification,kind}',initial->'purpose');
  a=jsonb_set(a,'{sections}','[{},{},{},{},{}]'::jsonb);
  perform public.ig_perspective_worker(k,initial||jsonb_build_object('action','queue_art','article',a));
- job=public.ig_perspective_worker(k,'{"action":"claim"}');
+ job=public.ig_perspective_worker(k,'{"action":"claim","queue_version":1}');
  job=jsonb_build_object('run_id',job->'run_id','lease',job->'lease');
  perform public.ig_perspective_worker(k,job||'{"action":"plan_art","plan":{"scenes":["a","b","c","d"]}}'::jsonb);
  for idx in 0..3 loop
@@ -16,7 +17,7 @@ begin
   files=files||jsonb_build_array(jsonb_build_object('sha',encode(sha256(pixels),'hex'),
     'section',(array[-1,0,2,4])[idx+1],'alt','Fixture view','caption','Fixture caption'));
  end loop;
- return public.ig_perspective_worker(k,job||jsonb_build_object('action','publish','review','approved','artwork',jsonb_build_object('version',1,'frames',files)));
+ return public.ig_perspective_worker(k,job||jsonb_build_object('action','publish','review','approved','print',jsonb_build_object('sha',repeat('a',64),'size',8000),'artwork',jsonb_build_object('version',1,'frames',files)));
 end $$;
 grant execute on function public.ig_test_illustrated(text,jsonb,jsonb) to anon;
 do $$
@@ -30,13 +31,14 @@ begin
  t=t||'{"follow_up":true,"contact_email":"qa@example.invalid","contact_name":"QA Visitor"}'::jsonb;
  ack=public.ig_gullu_record(secret,t);
  if ack is distinct from public.ig_gullu_record(secret,t) or (select count(*) from public.ig_outbox where enquiry_id=(ack->>'enquiry_id')::uuid)<>3 then raise exception 'Lead delivery deduplication failed';end if;
- claim=public.ig_perspective_worker(secret,'{"action":"claim"}');
- if claim->>'run_id' is null or public.ig_perspective_worker(secret,'{"action":"claim"}') is not null then raise exception 'Research lease failed';end if;
+ claim=public.ig_perspective_worker(secret,'{"action":"claim","queue_version":1}');
+ if claim->>'run_id' is null or claim->>'purpose' is distinct from 'feature' or claim->>'lease' is null then raise exception 'Research lease failed';end if;
  perform public.ig_perspective_worker(secret,claim||'{"action":"hold","error":"Insufficient evidence","diagnostics":{"stage":"independent verification","verificationReport":"HOLD: source date conflicts"}}');
  if (select diagnostics#>>'{verificationReport}' from ig_private.perspective_runs where id=(claim->>'run_id')::uuid) is distinct from 'HOLD: source date conflicts' then raise exception 'Held review record lost';end if;
  if (select count(*) from public.ig_public_content where public_data->>'engine'='perspectives')<>0 then raise exception 'Held report published';end if;
+ update ig_private.perspective_runs set finished_at=now()-interval '2 minutes' where id=(claim->>'run_id')::uuid;
  update ig_private.intelligence_settings set next_at=now();
- claim=public.ig_perspective_worker(secret,'{"action":"claim"}');
+ claim=public.ig_perspective_worker(secret,'{"action":"claim","queue_version":1}');
  a=jsonb_build_object('title','Test Perspective','summary','Verified fixture','body',repeat('Verified fixture ',20),'sources','[{},{}]'::jsonb,
   'sections','[{},{}]'::jsonb,'practice','Real estate','verification','{"report":"VERIFIED in a fixture"}'::jsonb);
  x=public.ig_test_illustrated(secret,claim,a)->>'slug';
@@ -48,7 +50,7 @@ set local role anon;
 do $$
 declare claim jsonb; a jsonb;
 begin
- claim=public.ig_perspective_worker(repeat('q',64),'{"action":"claim"}');
+ claim=public.ig_perspective_worker(repeat('q',64),'{"action":"claim","queue_version":1}');
  a=jsonb_build_object('title','Anonymous transport verified fixture','summary','Verified fixture',
   'body',repeat('Verified fixture ',20),'sources','[{},{}]'::jsonb,'sections','[{},{}]'::jsonb,
   'practice','Real estate','verification','{"report":"VERIFIED in a fixture"}'::jsonb);
