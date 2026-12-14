@@ -22,6 +22,7 @@ const fixture=async db=>{
     create table ig_audit(action text,entity_id text,detail jsonb);`);
   await db.exec(sql);
   await db.exec(await readFile('supabase/migrations/20261214102723_journal_reserve.sql','utf8'));
+  await db.exec(await readFile('supabase/migrations/20261214110046_journal_backoff.sql','utf8'));
   const tr=await readFile('scripts/verify-intelligence.sql','utf8');
   await db.exec(tr.slice(tr.indexOf('create function'),tr.indexOf('do $$')));
   await db.exec('set role anon');
@@ -100,5 +101,37 @@ test('independent release clock skips expired stock, held leads and drafts, and 
   assert.equal((await db.query('select count(*)::int as n from ig_private.perspective_frames')).rows[0].n,4);
   await db.exec('create or replace function ig_private.allowed(text) returns boolean language sql as $$select false$$');
   await assert.rejects(desk(),/Publication administration required/);
+ }finally{await db.close()}
+});
+
+test('throttling saves a live checkpoint, returns declined image attempts and preserves the release clock',async()=>{
+ const db=new PGlite();
+ try {
+  const rpc=await fixture(db);
+  const call=p=>rpc(null,p);
+  const claim=()=>call({action:'claim',queue_version:1});
+  const lane=await claim();
+  const save=(j,action,p={})=>call({action,run_id:j.run_id,lease:j.lease,...p});
+  await save(lane,'checkpoint',{checkpoint:{draft:{title:'Pending review'}}});
+  const recheck=await claim();
+  await save(recheck,'backoff',{reason:'rate',seconds:0});
+  assert.equal(await claim(),null);
+  const resume=async()=>{
+    await db.exec("reset role;update ig_private.perspective_queue set retry_after=now()-interval '1 second';set role anon");
+    return claim();
+  };
+  const returned=await resume();
+  assert.equal(returned.checkpoint.draft.title,'Pending review');
+  assert.notEqual(returned.lease,recheck.lease);
+  await save(returned,'queue_art',{article:{title:'Test edition',body:'Demo body '.repeat(20),sections:[{},{},{},{},{}],sources:[{},{}],practice:'Hospitality',verification:{report:'VERIFIED\nSource records reviewed',kind:'feature'}}});
+  const job=await claim();
+  await save(job,'plan_art',{plan:{scenes:['Cover','Opening','Inside','Closing']}});
+  for(const slot of [0,1])await save(job,'begin_frame',{slot});
+  await save(job,'backoff',{reason:'quota',seconds:10,declined:[0,0]});
+  assert.equal(await claim(),null);
+  await assert.rejects(save(job,'backoff',{reason:'rate'}),/lease expired/);
+  const restored=await resume();
+  assert.equal(restored.run_id,job.run_id);
+  assert.deepEqual(restored.attempts,[0,1,0,0]);
  }finally{await db.close()}
 });
