@@ -22,6 +22,7 @@ export default function Schedule({ settings, nextRun, topics }) {
   async function submit(event) {
     event.preventDefault();
     const action = event.nativeEvent.submitter?.value || "settings";
+    if(action==="queue"&&!window.confirm("Bring the scheduled release forward? A verified lead or reserve can go live immediately. This advances the publication schedule."))return;
     setBusy(true);
     setMessage("");
     try {
@@ -31,7 +32,7 @@ export default function Schedule({ settings, nextRun, topics }) {
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error || "Could not update the schedule.");
-      setMessage(action === "queue" ? "Research requested. The next worker cycle will pick it up." : "Publication schedule saved.");
+      setMessage(action === "queue" ? "Publication requested. Only a fully checked edition can be released." : "Publication schedule saved.");
       router.refresh();
     } catch (error) {
       setMessage(error instanceof SyntaxError ? "Could not read the response. Refresh the workspace." : error.message);
@@ -42,7 +43,7 @@ export default function Schedule({ settings, nextRun, topics }) {
 
   return <section className="workspace-card" aria-labelledby="ig-publication-schedule">
     <h3 id="ig-publication-schedule">Publication schedule</h3>
-    <p>{settings.enabled ? "Next research run · " + nextRun : "Scheduled publication is paused."}</p>
+    <p>{settings.enabled ? "Next publication · " + nextRun : "Scheduled publication is paused."}</p>
     <form className="workspace-form" onSubmit={submit}>
       <label>Publication frequency
         <select disabled={busy} value={cadence} onChange={event => setCadence(Number(event.target.value))}>
@@ -58,7 +59,7 @@ export default function Schedule({ settings, nextRun, topics }) {
         onChange={event => setEnabled(event.target.checked)} /> Enable automatic research and publication</label>
       <div className="workspace-actions wide">
         <button className="primary" type="submit" value="settings" disabled={busy || !changed}>Save schedule</button>
-        <button type="submit" value="queue" disabled={busy || changed || !settings.enabled}>Run research now</button>
+        <button type="submit" value="queue" disabled={busy || changed || !settings.enabled || Date.parse(settings.next_at)<=Date.now()}>Publish next edition now</button>
       </div>
     </form>
     <p role="status" aria-live="polite">{message}</p>
