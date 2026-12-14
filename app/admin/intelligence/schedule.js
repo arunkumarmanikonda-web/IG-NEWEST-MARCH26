@@ -50,9 +50,9 @@ export default function Schedule({ settings, nextRun, topics }) {
           <option value={7}>Weekly</option><option value={14}>Fortnightly</option>
         </select>
       </label>
-      <label>Preferred topic (optional)
+      <label>Topic suggestion for the assigned practice (optional)
         <input disabled={busy} list="ig-topic-suggestions" value={topic} maxLength={200}
-          onChange={event => setTopic(event.target.value)} placeholder="Let the engine choose a topic" />
+          onChange={event => setTopic(event.target.value)} placeholder="Choose a subject within the next industry" />
         <datalist id="ig-topic-suggestions">{topics.map(t => <option value={t} key={t} />)}</datalist>
       </label>
       <label className="check wide"><input type="checkbox" disabled={busy} checked={enabled}

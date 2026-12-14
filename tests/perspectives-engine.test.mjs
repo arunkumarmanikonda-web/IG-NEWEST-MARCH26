@@ -272,8 +272,8 @@ test("research order reaches the writer and reviewer and excludes the last pract
   }
   await assert.rejects(run({settings,draft:changed(d=>{d.selectedCandidate=2;})}).promise,/outside this publication cycle/);
   const preferred = run({settings:{practiceOrder:['Retail'],preferredTopic:'Hotel supply'}});
-  await preferred.promise;
-  assert.deepEqual(JSON.parse(preferred.requests[0].input).practiceOrder,[]);
+  await assert.rejects(preferred.promise,/outside this publication cycle/);
+  assert.deepEqual(JSON.parse(preferred.requests[0].input).practiceOrder,['Retail']);
   await assert.rejects(run({settings,verdict:"HOLD"}).promise,/held|incomplete|verification/i);
 });
 
@@ -422,4 +422,27 @@ test('quota refusal preserves only the retry classification and delay',async()=>
    assert.ok(!JSON.stringify(e).includes('sensitive data'));
    return true;
  });
+});
+
+test('a suggestion cannot replace the assignment, and the reviewer classifies the underlying business independently',async()=>{
+ const assignment={practice:'Retail',industry:'Consumer retail',round:1,brief:'Mall lease decisions.'};
+ const settings={assignment,staged:true,preferredTopic:'Choose a hotel',practiceOrder:['Hospitality']};
+ await assert.rejects(run({settings}).promise,/outside this publication cycle/);
+ const draft=changed(d=>{
+   d.selectedCandidate=2;
+   d.sections[0].text='The retail survey covers 3 districts.';
+   d.sections[1].text='Compare shopping centres on a consistent basis.';
+   d.reader.question='Which shops make a useful comparison?';
+ });
+ const ok=run({settings,draft,verdict:'VERIFIED\nConsumer retail'});
+ const article=await ok.promise;
+ assert.equal(article.industry,assignment.industry);
+ assert.equal(article.verification.industry,assignment.industry);
+ assert.equal(JSON.parse(ok.requests[0].input).assignment.industry,'Consumer retail');
+ const review=JSON.parse(ok.requests[2].input);
+ assert.equal(review.assignment,undefined);
+ assert.equal(review.topicSuggestion,undefined);
+ await assert.rejects(run({settings,draft,verdict:'VERIFIED\nHotels and lodging'}).promise,/Independent review did not confirm/);
+ await assert.rejects(run({settings,draft:{...draft,title:'A hotel valuation for a retail investor'}}).promise,/lodging case/);
+ await assert.rejects(run({settings:{...settings,resume:{context:{assignment:{...assignment,round:2}}}},draft}).promise,/different editorial assignment/);
 });

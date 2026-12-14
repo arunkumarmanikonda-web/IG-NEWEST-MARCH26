@@ -4,6 +4,10 @@ begin;
 create function public.ig_test_illustrated(k text, initial jsonb, a jsonb) returns jsonb language plpgsql as $$
 declare job jsonb; files jsonb='[]'; pixels bytea; idx int;
 begin
+ if initial?'assignment' then
+   a=a||jsonb_build_object('practice',initial#>>'{assignment,practice}','industry',initial#>>'{assignment,industry}');
+   a=jsonb_set(a,'{verification,industry}',initial#>'{assignment,industry}');
+ end if;
  a=jsonb_set(a,'{verification,kind}',initial->'purpose');
  a=jsonb_set(a,'{sections}','[{},{},{},{},{}]'::jsonb);
  perform public.ig_perspective_worker(k,initial||jsonb_build_object('action','queue_art','article',a));

@@ -17,7 +17,7 @@ test('first priority follows the live practice list and published archive, inclu
   assert.equal(coverage.at(-1).last,archive[0].published_at);
   assert.equal(researchOrder(coverage,'').length,6);
   assert.equal(researchOrder(coverage,' ')[0],practiceDefaults[0].title);
-  assert.deepEqual(researchOrder(coverage,'Owner topic'),[]);
+  assert.deepEqual(researchOrder(coverage,'Owner topic'),researchOrder(coverage));
   assert.ok(!researchOrder(coverage).includes('Hospitality & Project Delivery'));
 });
 test('successive publications rotate over the full directory and held attempts leave coverage unchanged',()=>{
