@@ -1,5 +1,6 @@
 import { ORIGIN, canonicalUrl, deepLinkUrl } from './domain.ts';
 import { parseReviewOrigin } from './review-origin.ts';
+import { publicPath } from './actions.ts';
 
 // Expo replaces this exact property access at bundle time. It is public build
 // configuration, not a credential and never a remote-configured destination.
@@ -31,7 +32,11 @@ export function websiteEntry(mode: WebsiteMode, reviewOrigin: string | null = RE
   const common = { origin, host: new URL(origin).host, demo, surface };
   if (surface === 'public') return { ...common, url: canonicalUrl(publicUrl) || ORIGIN, title: 'India Gully', label: 'page', caption: 'India Gully', previewAction: 'Open page' };
   if (surface === 'client') return { ...common, url: `${origin}/login/mobile?audience=client`, title: demo ? 'Demo client account' : 'Client account', label: demo ? 'demo client account' : 'client account', caption: demo ? 'Demo client access' : 'Client access', previewAction: demo ? 'Open demo client sign-in' : 'Open client sign-in' };
-  if (surface === 'gullu') return { ...common, url: `${origin}/gullu/app`, title: 'Gullu', label: 'Gullu', caption: 'Your India Gully buddy', previewAction: 'Open Gullu' };
+  if (surface === 'gullu') {
+    const path = publicUrl && publicPath(publicUrl);
+    const context = path ? '?context=' + encodeURIComponent(path) : '';
+    return { ...common, url: origin + '/gullu/app' + context, title: 'Gullu', label: 'Gullu', caption: 'Your India Gully buddy', previewAction: 'Open Gullu' };
+  }
   if (surface === 'careers') return { ...common, url: CAREERS_APP_URL, title: 'Careers', label: 'careers', caption: 'Careers at India Gully', previewAction: 'Open careers' };
   return { ...common, url: `${origin}/login/mobile`, title: demo ? 'Demo staff workspace' : 'Staff workspace', label: demo ? 'demo staff workspace' : 'staff workspace', caption: demo ? 'Demo staff access' : 'Staff access', previewAction: demo ? 'Open demo staff sign-in' : 'Open staff sign-in' };
 }

@@ -7,6 +7,7 @@ import type { WebsiteMode } from './workspace-navigation';
 export type WebsiteProps = {
   mode: WebsiteMode;
   publicUrl?: string;
+  onLocation?: (url: string) => void;
   backRef?: React.RefObject<(() => void) | null>;
   onClose: () => void;
 };

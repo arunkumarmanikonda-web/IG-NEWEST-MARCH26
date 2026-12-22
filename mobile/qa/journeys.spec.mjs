@@ -5,7 +5,7 @@ const feed=JSON.parse(await readFile(new URL('./fixtures/public-catalogue.json',
 const feedPath='**/api/mobile/catalogue';
 async function ready(page, data=feed){
  const localImages=new Map();
- for(const entry of [...data.listings,...data.products,...data.categories]){
+ for(const entry of [...data.listings,...data.products,...data.categories,...data.perspectives]){
   const image=entry.image;
   if(typeof image==='string' && image.startsWith('/images/') && !image.includes('..')){
    const path=resolve('public'+image);
@@ -142,4 +142,95 @@ test('client sign-in remains discoverable on a narrow phone',async({page},testIn
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await signIn.click();
  await expect(page.getByRole('button',{name:'Close client account',exact:true})).toBeVisible();
+});
+
+test('reader uses the live edition and exposes the signed-in archive separately', async ({page}, info) => {
+ await ready(page);
+ const button = name => page.getByRole('button',{name, exact:true});
+ await page.getByRole('tab',{name:'More'}).click();
+ await button('Perspectives').click();
+ await button('Follow editions').click();
+ await expect(button('Unfollow editions')).toBeVisible();
+ await frame(page,info,'13-perspectives');
+ const first = feed.perspectives[0];
+ const search = page.getByRole('textbox',{name:'Search current editions'});
+ await search.fill(first.title);
+ await expect(page.getByRole('button',{name:/^Read /})).toHaveCount(1);
+ await button('Read ' + first.title).click();
+ await expect(page.getByRole('link',{name:'Open page'})).toHaveAttribute('href','https://indiagully.com'+first.href);
+ await expect(button('Share article')).toBeVisible();
+ await expect(button('Save or share PDF').last()).toBeVisible();
+ await button('Close page').click();
+ await page.route('https://indiagully.com/insights/archive',r=>r.fulfill({body:'Sign in required'}));
+ await button('Archive').click();
+ await expect(page).toHaveURL('https://indiagully.com/insights/archive');
+});
+
+test('compare published properties, restore saved filters and check new matches', async ({page}, info) => {
+ await ready(page);
+ const button = name => page.getByRole('button',{name, exact:true});
+ const tab = name => page.getByRole('tab',{name,exact:true}).click();
+ await tab('Explore');
+ for (const entry of feed.listings.slice(0,2)) {
+   await button('Explore '+entry.title).click();
+   await expect(button('Save or share PDF')).toBeVisible();
+   await expect(button('View city on Google Maps')).toBeVisible();
+   await button('Compare properties').click();
+   await expect(button('Close details')).toHaveCount(0);
+ }
+ await expect(button('Remove')).toHaveCount(2);
+ await expect(button('Hide comparison')).toBeInViewport();
+ await frame(page,info,'14-comparison');
+ await expect(button('Hide comparison')).toBeInViewport();
+ await button('Remove').first().click();
+ await expect(button('Remove')).toHaveCount(1);
+ const city = feed.listings[0].city;
+ await button(city).click();
+ await button('Save search').click();
+ await expect(button('Remove saved search')).toBeVisible();
+ await tab('Saved');
+ await expect(page.getByText('New for you',{exact:true})).toHaveCount(0);
+ await button(city).click();
+ await expect(button('Remove saved search')).toBeVisible();
+ const match = {...feed.listings[0],id:'extra-match',title:'New matched property',href:'/opportunities/extra-match'};
+ await page.route(feedPath,r=>r.fulfill({json:{...feed,listings:[...feed.listings,match]}}));
+ await page.reload();
+ await button('New in Saved (1)').click();
+ await expect(button('Explore '+match.title)).toBeVisible();
+ await button('Mark read →').click();
+ await expect(page.getByText('New for you',{exact:true})).toHaveCount(0);
+});
+
+test('multi-item quotation stays editable until the customer chooses to send', async ({page}, info) => {
+ await ready(page);
+ const button = name => page.getByRole('button',{name, exact:true});
+ const chosen = feed.products.slice(0,2);
+ await page.getByRole('tab',{name:'HORECA',exact:true}).click();
+ for (const product of chosen) {
+   await page.getByRole('textbox',{name:'Search HORECA products by SKU, brand or category'}).fill(product.sku);
+   await button('Explore '+product.title).first().click();
+   if(product===chosen[0]){
+     await button('Ask Gullu about this').click();
+     await expect(page.getByRole('link',{name:'Open Gullu'})).toHaveAttribute('href','https://indiagully.com/gullu/app?context='+encodeURIComponent(product.href));
+     await button('Close Gullu').click();
+   }
+   await button('Add to quotation request').click();
+   await expect(button('Close details')).toHaveCount(0);
+ }
+ const qty = page.getByLabel('Quantity for '+chosen[0].title);
+ await qty.fill('0');
+ await expect(button('Review quotation request')).toBeDisabled();
+ await qty.fill('24');
+ await frame(page,info,'15-quotation');
+ await button('Review quotation request').click();
+ const destination = new URL(await page.getByRole('link',{name:'Open page'}).getAttribute('href'));
+ expect(destination.origin+destination.pathname).toBe('https://indiagully.com/contact');
+ expect(destination.searchParams.get('message')).toContain('24 × '+chosen[0].title);
+ expect(destination.searchParams.get('message')).toContain('1 × '+chosen[1].title);
+ await button('Close page').click();
+ await page.route(feedPath,r=>r.fulfill({json:{...feed,products:feed.products.slice(1)}}));
+ await page.reload();
+ await page.getByRole('tab',{name:'HORECA',exact:true}).click();
+ await expect(page.getByText('Unavailable product',{exact:true})).toBeVisible();
+ await expect(button('Review quotation request')).toBeDisabled();
 });

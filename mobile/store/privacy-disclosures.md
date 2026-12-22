@@ -1,5 +1,15 @@
 # Mobile privacy and deletion release record
 
+## 1.1.0 candidate changes
+
+- Device preferences include public item IDs, recent items, saved searches, follow and read flags, quotation quantities and the lock setting. There is no push token. Opening quotation review passes items and quantities to the first-party contact form. The customer separately chooses whether to send it.
+- Choosing transfer opens a website review with available public listing IDs in a URL fragment. The browser can retain that proposal in session storage through sign-in for up to 15 minutes before the next review. The signed-in customer explicitly approves additions through the existing shortlist service. The device shortlist is unchanged.
+- Gullu and enquiries use the embedded website. The archive and account shortlist use the browser and can require their own sign-in. Opening Google Maps sends the published city and region after confirmation. No device location is requested.
+- The optional workspace lock asks the operating system for a biometric check after backgrounding. Only the success result is used. There is no biometric template, saved password or substitute for server sign-in.
+- The app retrieves current public PDFs without session credentials. They are staged in the app cache for the share sheet. The next successful export attempts to clear copies older than 24 hours. A recipient or file manager can retain its own copy. Archived editions remain subject to the website’s sign-in checks.
+
+## Earlier build inventory
+
 Prepared 19 November 2026 from repository behaviour and the published India Gully policy pages. This is an engineering inventory and draft disclosure worksheet, not completed App Store Connect or Play Console declarations. Review the exact signed release and live service configuration before certifying any store answers.
 
 ## What the native application does

@@ -23,6 +23,8 @@ BUNDLETOOL_SHA256 = "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d910
 NORMAL_PERMISSIONS = {
     "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.ACCESS_WIFI_STATE", "android.permission.WAKE_LOCK",
+    # OS biometric prompt for resuming a workspace. No biometric data is read.
+    "android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT",
 }
 COMPONENT_TYPES = {"activity", "activity-alias", "service", "receiver", "provider"}
 

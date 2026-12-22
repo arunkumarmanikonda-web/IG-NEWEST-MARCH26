@@ -6,6 +6,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { websiteEntry, workspaceTarget } from './workspace-navigation';
 import versions from '../versions.json';
 import type { WebsiteProps } from './SecureWebsite';
+import { ARCHIVE, pdfUrl } from './actions';
+import { exportPdf, openArchive } from './device';
 
 const ink = '#292821', gold = '#8a7333', paper = '#faf9f5';
 
@@ -14,7 +16,7 @@ export default function SecureWebsite(props: WebsiteProps) {
   return <WorkspaceSession key={entry.url} {...props} />;
 }
 
-function WorkspaceSession({ mode, publicUrl, backRef, onClose }: WebsiteProps) {
+function WorkspaceSession({ mode, publicUrl, backRef, onClose, onLocation }: WebsiteProps) {
   const entry = websiteEntry(mode, undefined, publicUrl);
   const web = useRef<WebView<object>>(null);
   const [source, setSource] = useState(entry.url);
@@ -29,9 +31,25 @@ function WorkspaceSession({ mode, publicUrl, backRef, onClose }: WebsiteProps) {
     const done = () => { showingPrompt.current = false; };
     Alert.alert('India Gully', message, [{ text: 'OK', onPress: done }], { cancelable: true, onDismiss: done });
   };
+  const handoff = (url: string) => {
+    if (mode !== 'public' || (url !== ARCHIVE && url !== pdfUrl(current.current.split('#')[0]))) return false;
+    if (showingPrompt.current) return true;
+    showingPrompt.current = true;
+    const done = () => { showingPrompt.current = false; };
+    const archive = url === ARCHIVE;
+    Alert.alert('India Gully', archive ? 'Open the archive and sign in through your browser?' : 'Save or share this public PDF?', [
+      { text: 'Cancel', style: 'cancel', onPress: done },
+      { text: 'Continue', onPress: () => {
+        done();
+        void (archive ? openArchive() : exportPdf(url)).catch(() => explain('Could not open this document. Please check your connection or sign in through the archive.'));
+      } },
+    ], { cancelable: true, onDismiss: done });
+    return true;
+  };
   const navigate = (url: string, popup = false): boolean => {
     const target = workspaceTarget(url, mode);
     if (target.kind === 'internal') {
+      if (handoff(target.url)) return false;
       if (popup) setSource(target.url);
       return true;
     }
@@ -87,6 +105,7 @@ function WorkspaceSession({ mode, publicUrl, backRef, onClose }: WebsiteProps) {
         onNavigationStateChange={state => {
           if (workspaceTarget(state.url, mode).kind !== 'internal') return;
           current.current = state.url;
+          onLocation?.(state.url);
           setCanGoBack(state.canGoBack);
         }}
         onLoadStart={() => { setLoading(true); setFailed(false); }}
@@ -95,7 +114,9 @@ function WorkspaceSession({ mode, publicUrl, backRef, onClose }: WebsiteProps) {
         onHttpError={event => { if (event.nativeEvent.url === current.current && event.nativeEvent.statusCode >= 400) { setLoading(false); setFailed(true); } }}
         onContentProcessDidTerminate={() => { setLoading(false); setFailed(true); }}
         onRenderProcessGone={() => { setLoading(false); setFailed(true); }}
-        onFileDownload={() => explain('Use the document preview in this workspace to read this file.')}
+        onFileDownload={event => {
+          if (!handoff(event.nativeEvent.downloadUrl)) explain('Use the document preview in this workspace to read this file.');
+        }}
       />
     </SafeAreaView>
   );

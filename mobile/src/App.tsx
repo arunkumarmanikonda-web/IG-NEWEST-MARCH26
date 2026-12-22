@@ -11,6 +11,12 @@ import { appLinkDestination } from './workspace-navigation';
 import type { WebsiteMode } from './workspace-navigation';
 import type { Catalogue, Entry, SavedEntry } from './domain';
 import { clearPublicCache, readCache, readSaved, writeCache, writeSaved } from './storage';
+import { emptyFilter, filterLabel, matching, publicPath, updates } from './actions';
+import type { Filters } from './actions';
+import { Action, archive, Cover, Reader, shareEntry } from './Edition';
+import { Compare, DetailTools, Quote, usePreferences } from './Tools';
+import { openShortlist, verifyDevice } from './device';
+import { Guard } from './Guard';
 
 const colors = { ink: '#292821', gold: '#8a7333', pale: '#efe9d9', paper: '#faf9f5', muted: '#65645c', border: '#dedacf', white: '#ffffff' };
 const serif = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia' });
@@ -45,6 +51,7 @@ function Empty({ title, text, icon = 'search-outline', action, onPress }: { titl
 }
 function labelFor(entry: Entry): string { return entry.type === 'product' ? entry.category || 'HORECA' : entry.type === 'perspective' ? 'Perspective' : entry.type === 'practice' ? 'Our practice' : entry.kind === 'brand' ? 'Brand requirement' : entry.kind === 'promoter' ? 'Space for lease' : 'Investment opportunity'; }
 function Card({ entry, saved, onOpen, onSave }: { entry: Entry; saved: boolean; onOpen: () => void; onSave: () => void }) {
+  if (entry.type === 'perspective') return <Cover entry={entry} saved={saved} onOpen={onOpen} onSave={onSave} />;
   return <View style={styles.card}><Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Explore ${entry.title}`}>
     <Photo uri={entry.image} alt={entry.image_alt || entry.title} fit={entry.type === 'product' ? 'contain' : 'cover'} />
     <View style={styles.cardBody}><Eyebrow>{labelFor(entry)}</Eyebrow>{entry.type==='listing'&&!!entry.listing_status_text&&<Text style={styles.listingStatus}>{entry.listing_status_text}</Text>}<Text style={styles.cardTitle}>{entry.title}</Text>
@@ -93,8 +100,30 @@ function AppContent() {
   useEffect(() => setProductLimit(24), [category, productQuery, catalogue]);
   const [moreSection, setMoreSection] = useState<'menu' | 'perspectives' | 'practices'>('menu');
   const [pendingLink, setPendingLink] = useState<string | null>(null);
+  const [asset, setAsset] = useState('all');
+  const [available, setAvailable] = useState(false);
+  const [comparison, setComparison] = useState<string[]>([]);
+  const [compareVisible, setCompareVisible] = useState(true);
+  const [journalSearch, setJournalSearch] = useState('');
+  const { prefs, ready, change } = usePreferences();
+  const filter = { ...emptyFilter, kind, city, query, asset, available };
+  const applyFilter = (f: Filters) => {
+    setKind(f.kind); setCity(f.city); setQuery(f.query); setAsset(f.asset); setAvailable(f.available);
+  };
+  const openEntry = (entry: Entry) => {
+    setSelected(entry);
+    const key = entryKey(entry);
+    change({ recent: [key, ...prefs.recent.filter(k => k !== key)].slice(0, 6) });
+  };
+  const refreshedAt = useRef(0);
   const busy = useRef(false);
   const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const returnToTools = useRef(false);
+  const afterDismiss = () => {
+    if (!returnToTools.current) return;
+    returnToTools.current = false;
+    requestAnimationFrame(() => scroll.current?.scrollTo({ y: 0, animated: false }));
+  };
   const request = useRef<AbortController | null>(null);
   const setSavedState = (value: SavedEntry[]) => { savedRef.current = value; setSaved(value); };
   const mutateSaved = useCallback((update: (current: SavedEntry[]) => SavedEntry[]) => {
@@ -125,8 +154,9 @@ function AppContent() {
         if (savedReadable.current) setSavedState(reconcileSaved(savedRef.current, feed));
         setNotice('Your catalogue is current, but this device could not save an offline copy.');
       }
+      refreshedAt.current = Date.now();
       setFresh(true);
-    } catch { setFresh(false); setNotice('We could not refresh the catalogue. Check your connection and try again.'); }
+    } catch { refreshedAt.current = 0; setFresh(false); setNotice('We could not refresh the catalogue. Check your connection and try again.'); }
     finally { clearTimeout(timer); busy.current = false; setLoading(false); setRefreshing(false); }
   }, [mutateSaved]);
   useEffect(() => {
@@ -187,12 +217,12 @@ function AppContent() {
     }); return () => subscription.remove();
   }, [selected, tab, moreSection]);
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active' && Date.now() - refreshedAt.current > 60000) void refresh(); });
     return () => subscription.remove();
   }, [refresh]);
 
   const changeTab = (next: Tab) => { setTab(next); scroll.current?.scrollTo({ y: 0, animated: false }); };
-  const explore = (nextKind = 'all') => { setQuery(''); setCity('all'); setKind(nextKind); changeTab('Explore'); };
+  const explore = (kind = 'all') => { applyFilter({ ...emptyFilter, kind }); changeTab('Explore'); };
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [moreSection]);
   const retryShortlist = async () => {
     try { const value = await readSaved(); setSavedState(catalogue && fresh ? reconcileSaved(value, catalogue) : value); savedReadable.current = true; setSavedError(false); }
@@ -209,11 +239,52 @@ function AppContent() {
     }); }
     catch { Alert.alert('Could not save on this device', 'Free some device storage and try again.'); }
   };
-  const cards = (entries: Entry[]) => entries.map(entry => <Card key={entryKey(entry)} entry={entry} saved={savedKeys.has(entryKey(entry))} onOpen={() => setSelected(entry)} onSave={() => void toggleSave(entry)} />);
+  const cards = (entries: Entry[]) => entries.map(entry => <Card key={entryKey(entry)} entry={entry} saved={savedKeys.has(entryKey(entry))} onOpen={() => openEntry(entry)} onSave={() => void toggleSave(entry)} />);
   const catalogueUnavailable = !catalogue && !loading;
   const noCatalogue = <Empty title="Let’s get you connected" text="Our public catalogue could not load. Your saved shortlist is still available on this device." action="Try again" onPress={() => void refresh()} />;
   const residences = catalogue?.residences;
-  const listings = filterEntries(catalogue?.listings || [], query, kind, city);
+  const allListings = catalogue?.listings || [];
+  const listings = matching(allListings, filter);
+  const assets = [...new Set(allListings.map(e => e.asset_class).filter(Boolean))].sort();
+  const activeListings = filterEntries(allListings, '');
+  const compared = comparison.flatMap(id => activeListings.filter(e => e.id === id));
+  const transferable = activeListings.filter(e => e.listing_is_available && savedKeys.has(entryKey(e)));
+  const accountShortlist = (items: Entry[]) => {
+    void openShortlist(items).catch(() => Alert.alert('Could not open the account shortlist', 'Refresh your catalogue and try again.'));
+  };
+  const editions = filterEntries(catalogue?.perspectives || [], journalSearch);
+  const current = catalogue ? [...activeListings, ...catalogue.products, ...catalogue.perspectives, ...catalogue.practices] : [];
+  const recent = prefs.recent.flatMap(key => current.filter(e => entryKey(e) === key && !savedKeys.has(key)));
+  const seen = new Set(prefs.seen);
+  const unread = catalogue && fresh ? updates(catalogue, prefs).filter(e => !seen.has(entryKey(e))) : [];
+  const markSeen = (items: Entry[]) => [...new Set([...items.map(entryKey), ...prefs.seen])].slice(0, 5000);
+  const same = (f: Filters) => (Object.keys(emptyFilter) as (keyof Filters)[]).every(k => f[k] === filter[k]);
+  const searchSaved = prefs.searches.some(same);
+  const toggleSearch = () => {
+    if (searchSaved) change({ searches: prefs.searches.filter(s => !same(s)) });
+    else if (prefs.searches.length >= 12) Alert.alert('Saved searches', 'Remove a search to save another. You can keep up to twelve.');
+    else change({ searches: [filter, ...prefs.searches], seen: markSeen(listings.filter(e => e.listing_is_available && !unread.includes(e))) });
+  };
+  const addToQuote = (e: Entry) => {
+    if (!prefs.quote.some(line => line.id === e.id)) {
+      if (prefs.quote.length >= 25) return Alert.alert('Quotation request full', 'Review your current items before adding more.');
+      change({ quote: [...prefs.quote, { id: e.id, quantity: '1' }] });
+    }
+    returnToTools.current = Platform.OS !== 'android';
+    setSelected(null); changeTab('HORECA');
+  };
+  const compare = (e: Entry) => {
+    if (!compared.some(item => item.id === e.id)) {
+      if (compared.length >= 3) return Alert.alert('Compare up to three properties', 'Remove a property from the comparison before adding another.');
+      setComparison([...compared.map(item => item.id), e.id]);
+    }
+    returnToTools.current = Platform.OS !== 'android';
+    setCompareVisible(true); setSelected(null); changeTab('Explore');
+  };
+  const toggleLock = async () => {
+    if (await verifyDevice().catch(() => false)) change({ lock: !prefs.lock });
+    else Alert.alert('Verification unavailable', 'Use an enrolled fingerprint or face on a supported device. Your setting is unchanged.');
+  };
   const products = filterEntries(catalogue?.products || [], productQuery, 'all', 'all', category);
   const cities = [...new Set(catalogue?.listings.map(entry => entry.city).filter(Boolean))].sort();
   const productCategories = [...new Set(catalogue?.products.map(entry => entry.category).filter(Boolean))].sort();
@@ -228,6 +299,7 @@ function AppContent() {
       {loading && !catalogue && <View style={styles.loading}><ActivityIndicator size="large" color={colors.gold} /><Text style={styles.secondary}>Opening the gully…</Text></View>}
 
       {tab === 'Home' && <>
+        {!!unread.length && <Action label={'New in Saved (' + unread.length + ')'} onPress={() => changeTab('Saved')} />}
         <View style={styles.hero}><Eyebrow light>Ideas. Opportunities. Possibilities.</Eyebrow><Text accessibilityRole="header" style={styles.heroTitle}>A world of opportunity.{`\n`}A personal connection.</Text><Text style={styles.heroText}>Explore properties, hospitality essentials and the people who help bring your ambitions to life.</Text><Button label="Explore opportunities" onPress={() => explore()} secondary /></View>
         <View style={styles.clientWelcome}><View style={styles.clientWelcomeCopy}><Text style={styles.clientWelcomeTitle}>Your India Gully account</Text><Text style={styles.clientWelcomeText}>Sign in or register to access your dashboard and shared data rooms.</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Client sign in or register" onPress={() => setPublicWebsite('client')} style={styles.clientWelcomeAction}><Ionicons name="person-outline" size={22} color={colors.gold} /><Text style={styles.textActionText}>Sign in</Text></Pressable></View>
         <View style={styles.quickRow}>{[{ label: 'Buy & invest', icon: 'business-outline' as Icon, run: () => explore('opportunity') }, { label: 'Leasing', icon: 'key-outline' as Icon, run: () => explore('promoter') }, { label: 'HORECA', icon: 'restaurant-outline' as Icon, run: () => changeTab('HORECA') }].map(item => <Pressable key={item.label} onPress={item.run} accessibilityRole="button" style={styles.quick}><Ionicons name={item.icon} color={colors.gold} size={25} /><Text style={styles.quickLabel}>{item.label}</Text></Pressable>)}</View>
@@ -235,23 +307,36 @@ function AppContent() {
         <Heading title="Your next opportunity" subtitle="Discover our published property and leasing briefs." action="View all" onPress={() => explore()} />
         {catalogueUnavailable ? noCatalogue : cards(filterEntries(catalogue?.listings || [], '').slice(0, 3))}
         {catalogue && !catalogue.listings.length && <Empty title="More opportunities are on the way" text="Speak with our team about what you’re looking for." action="Contact our team" onPress={() => void openWebsite(links.contact)} />}
-        <Heading title="A fresh perspective" subtitle="Ideas and insights from India Gully." action="Read all" onPress={() => { setMoreSection('perspectives'); changeTab('More'); }} />
+        <Heading title="Perspectives" subtitle="The latest editions from India Gully." action="Read all" onPress={() => { setMoreSection('perspectives'); changeTab('More'); }} />
         {cards((catalogue?.perspectives || []).slice(0, 2))}
         <View style={styles.practiceTeaser}><Eyebrow>One connected practice</Eyebrow><Text style={styles.sectionTitle}>A conversation can open doors.</Text><Text style={styles.paragraph}>Get to know our practices, then tell us what you have in mind.</Text><Button label="Explore our practices" secondary onPress={() => { setMoreSection('practices'); changeTab('More'); }} /></View>
         <View style={styles.careersCard}><Ionicons name="people-outline" size={29} color={colors.gold} /><Eyebrow>Careers at India Gully</Eyebrow><Text style={styles.sectionTitle}>Bring your perspective.</Text><Text style={styles.paragraph}>Explore opportunities to join our team and help shape what comes next.</Text><Button label="Explore careers" secondary icon="briefcase-outline" onPress={() => setPublicWebsite('careers')} /></View>
       </>}
 
       {tab === 'Explore' && <>
+        {!!compared.length && <>
+          <Action label={compareVisible ? 'Hide comparison' : 'Show comparison (' + compared.length + ')'} onPress={() => setCompareVisible(!compareVisible)} />
+          {compareVisible && <Compare listings={compared} remove={id => setComparison(comparison.filter(v => v !== id))} />}
+        </>}
         <Eyebrow>Discover with India Gully</Eyebrow><Text accessibilityRole="header" style={styles.pageTitle}>Find your opportunity.</Text><Text style={styles.pageIntro}>Properties to invest in. Spaces to lease. Brands looking for their next address.</Text>
-        <View style={styles.search}><Ionicons name="search-outline" size={21} color={colors.muted} /><TextInput accessibilityLabel="Search properties and leasing mandates" placeholder="City, property or asset type" placeholderTextColor={colors.muted} value={query} onChangeText={setQuery} style={styles.searchInput} returnKeyType="search" autoCorrect={false} />{!!query && <IconButton name="close-circle-outline" label="Clear property search" onPress={() => setQuery('')} />}</View>
+        <View style={styles.search}><Ionicons name="search-outline" size={21} color={colors.muted} /><TextInput accessibilityLabel="Search properties and leasing mandates" placeholder="City, property or asset type" placeholderTextColor={colors.muted} maxLength={400} value={query} onChangeText={setQuery} style={styles.searchInput} returnKeyType="search" autoCorrect={false} />{!!query && <IconButton name="close-circle-outline" label="Clear property search" onPress={() => setQuery('')} />}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{[{ id: 'all', label: 'All opportunities' }, { id: 'opportunity', label: 'Buy & invest' }, { id: 'promoter', label: 'Spaces for lease' }, { id: 'brand', label: 'Brand requirements' }].map(filter => <Chip key={filter.id} label={filter.label} selected={kind === filter.id} onPress={() => setKind(filter.id)} />)}</ScrollView>
         {!!cities.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}><Chip label="All locations" selected={city === 'all'} onPress={() => setCity('all')} />{cities.map(item => <Chip key={item} label={item} selected={city === item} onPress={() => setCity(item)} />)}</ScrollView>}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          <Chip label="Available only" selected={available} onPress={() => setAvailable(!available)} />
+          {assets.map(item => <Chip key={item} label={item} selected={asset === item} onPress={() => setAsset(asset === item ? 'all' : item)} />)}
+        </ScrollView>
+        <View style={styles.toolRow}>
+          <Action label={searchSaved ? 'Remove saved search' : 'Save search'} disabled={!ready || !fresh} onPress={toggleSearch} />
+          <Action label="Reset" onPress={() => applyFilter(emptyFilter)} />
+        </View>
         <Text style={styles.resultCount}>{listings.length} {listings.length === 1 ? 'published brief' : 'published briefs'}</Text>
-        {catalogueUnavailable ? noCatalogue : listings.length ? cards(listings) : !loading && <Empty title="Let’s widen the search" text="There are no published briefs matching these filters. Clear them or ask our team about your requirements." action="Clear filters" onPress={() => { setQuery(''); setKind('all'); setCity('all'); }} />}
+        {catalogueUnavailable ? noCatalogue : listings.length ? cards(listings) : !loading && <Empty title="Let’s widen the search" text="There are no published briefs matching these filters. Clear them or ask our team about your requirements." action="Clear filters" onPress={() => applyFilter(emptyFilter)} />}
         <Text style={styles.footnote}>Published information is for initial exploration. Confirm current availability and terms with our team.</Text>
       </>}
 
       {tab === 'HORECA' && <>
+        <Quote lines={prefs.quote} products={catalogue?.products || []} update={quote => change({ quote })} fresh={fresh} review={openWebsite} />
         <Eyebrow>Hospitality, thoughtfully supplied</Eyebrow><Text accessibilityRole="header" style={styles.pageTitle}>The details make{`\n`}the experience.</Text><Text style={styles.pageIntro}>Explore our hospitality collections, then shortlist the products for your project.</Text>
         <View style={styles.search}><Ionicons name="search-outline" size={21} color={colors.muted} /><TextInput accessibilityLabel="Search HORECA products by SKU, brand or category" placeholder="Search SKU, product or brand" placeholderTextColor={colors.muted} value={productQuery} onChangeText={setProductQuery} style={styles.searchInput} returnKeyType="search" autoCorrect={false} />{!!productQuery && <IconButton name="close-circle-outline" label="Clear product search" onPress={() => setProductQuery('')} />}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}><Chip label="All collections" selected={category === 'all'} onPress={() => setCategory('all')} />{productCategories.map(item => <Chip key={item} label={catalogue?.categories.find(c => c.id === item)?.title || item} selected={category === item} onPress={() => setCategory(item)} />)}</ScrollView>
@@ -263,20 +348,65 @@ function AppContent() {
       </>}
 
       {tab === 'Saved' && <>
-        <Eyebrow>Your personal shortlist</Eyebrow><Text accessibilityRole="header" style={styles.pageTitle}>Worth coming back to.</Text><Text style={styles.pageIntro}>Saved on this device for your next conversation. Public briefs are available offline; account and data-room information is never stored here.</Text>
+        <Eyebrow>Your personal shortlist</Eyebrow><Text accessibilityRole="header" style={styles.pageTitle}>Worth coming back to.</Text><Text style={styles.pageIntro}>Saved on this device for your next conversation. Public briefs are available offline. Full editions and private workspaces require a connection.</Text>
+        <View style={styles.toolbox}>
+          <Eyebrow>Across devices</Eyebrow>
+          <Text style={styles.paragraph}>Open your account in the browser. Review available properties before adding them. Products and reading history stay on this device.</Text>
+          <Action label="View account shortlist" onPress={() => accountShortlist([])} />
+          {fresh && transferable.length > 0 && (transferable.length <= 100 ?
+            <Action label={'Review for transfer (' + transferable.length + ')'} onPress={() => accountShortlist(transferable)} /> :
+            <Text style={styles.paragraph}>Reduce your selection to 100 available properties before transferring.</Text>)}
+        </View>
+        {!!unread.length && <>
+          <Heading title="New for you" subtitle="New editions and matches since your last review." action="Mark read" onPress={() => change({ seen: markSeen(unread) })} />
+          {cards(unread)}
+        </>}
+        {!!prefs.searches.length && <View style={styles.toolbox}>
+          <Eyebrow>Saved searches</Eyebrow>
+          <Text style={styles.paragraph}>New matches appear here when the catalogue refreshes.</Text>
+          {prefs.searches.map((f, i) => <View key={i} style={styles.toolRow}>
+            <View style={{ flex: 1 }}><Action label={filterLabel(f)} onPress={() => { applyFilter(f); changeTab('Explore'); }} /></View>
+            <IconButton label={'Remove search ' + filterLabel(f)} name="trash-outline" onPress={() => change({ searches: prefs.searches.filter(s => s !== f) })} />
+          </View>)}
+        </View>}
         {savedError && <Empty title="Your shortlist could not be loaded" text="Your stored shortlist has been preserved. Retry before adding or removing saved items." action="Retry shortlist" onPress={() => void retryShortlist()} />}
         {!savedError && !saved.length && <Empty title="Make room for possibilities" text="Tap the bookmark on a property, product or Perspective to keep it here." icon="bookmark-outline" action="Explore opportunities" onPress={() => explore()} />}
-        {saved.map(item => <View key={entryKey(item.entry)}>{item.withdrawn ? <View style={styles.withdrawn}><Eyebrow>No longer publicly listed</Eyebrow><Text style={styles.cardTitle}>{item.entry.title}</Text><Text style={styles.paragraph}>This item is no longer in our current public catalogue. Contact our team for an update.</Text><Button label="Remove from shortlist" secondary icon="trash-outline" onPress={() => void toggleSave(item.entry)} /></View> : <Card entry={item.entry} saved onOpen={() => setSelected(item.entry)} onSave={() => void toggleSave(item.entry)} />}<Text style={styles.savedDate}>Saved {formatDate(item.saved_at)} · Brief updated {formatDate(item.cached_at)}{!fresh ? '\nOffline copy — confirm availability and current terms.' : ''}</Text></View>)}
+        {saved.map(item => <View key={entryKey(item.entry)}>{item.withdrawn ? <View style={styles.withdrawn}><Eyebrow>No longer publicly listed</Eyebrow><Text style={styles.cardTitle}>{item.entry.title}</Text><Text style={styles.paragraph}>This item is no longer in our current public catalogue. Contact our team for an update.</Text>{item.entry.type === 'perspective' && <Action label="Open signed-in archive" onPress={archive} />}<Button label="Remove from shortlist" secondary icon="trash-outline" onPress={() => void toggleSave(item.entry)} /></View> : <Card entry={item.entry} saved onOpen={() => openEntry(item.entry)} onSave={() => void toggleSave(item.entry)} />}<Text style={styles.savedDate}>Saved {formatDate(item.saved_at)} · Brief updated {formatDate(item.cached_at)}{!fresh ? '\nOffline copy — confirm availability and current terms.' : ''}</Text></View>)}
+        {!!recent.length && <>
+          <Heading title="Recently viewed" subtitle="Other items you opened on this device." action="Clear" onPress={() => change({ recent: [] })} />
+          {cards(recent)}
+        </>}
       </>}
 
       {tab === 'More' && <>
         {moreSection !== 'menu' && <Pressable accessibilityRole="button" onPress={() => setMoreSection('menu')} style={styles.backLink}><Ionicons name="arrow-back" color={colors.gold} size={20} /><Text style={styles.textActionText}>All of India Gully</Text></Pressable>}
-        <Eyebrow>People. Ideas. Connection.</Eyebrow><Text accessibilityRole="header" style={styles.pageTitle}>{moreSection === 'perspectives' ? 'Perspectives' : moreSection === 'practices' ? 'Our practices' : 'Welcome to the gully.'}</Text>
-        {moreSection === 'perspectives' && <>{cards(catalogue?.perspectives || [])}{!loading && !catalogue?.perspectives.length && <Empty title="A new perspective is coming" text="Refresh to see the latest published insights." action="Refresh" onPress={() => void refresh()} />}</>}
-        {moreSection === 'practices' && <>{catalogue?.practices.map(entry => <Pressable key={entry.id} accessibilityRole="button" onPress={() => setSelected(entry)} style={styles.practiceCard}><Eyebrow>Our practice</Eyebrow><Text style={styles.cardTitle}>{entry.title}</Text><Text numberOfLines={4} style={styles.paragraph}>{entry.summary}</Text><Text style={styles.exploreLink}>Explore this practice ↗</Text></Pressable>)}{catalogueUnavailable && noCatalogue}</>}
+        <Eyebrow>{moreSection === 'perspectives' ? 'India Gully Journal' : 'People. Ideas. Connection.'}</Eyebrow><Text accessibilityRole="header" style={styles.pageTitle}>{moreSection === 'perspectives' ? 'Perspectives' : moreSection === 'practices' ? 'Our practices' : 'Welcome to the gully.'}</Text>
+        {moreSection === 'perspectives' && <>
+          <Text style={styles.pageIntro}>{prefs.follow ? 'New editions will appear in Saved.' : 'Follow new editions in Saved.'} Sign in for past issues.</Text>
+          <View style={[styles.toolRow, { marginBottom: 14 }]}>
+            <Action label={prefs.follow ? 'Unfollow editions' : 'Follow editions'} filled={!prefs.follow} disabled={!ready || !fresh}
+              onPress={() => change({ follow: !prefs.follow, seen: markSeen(catalogue?.perspectives || []) })} />
+            <Action label="Archive" onPress={archive} />
+          </View>
+          <View style={styles.search}>
+            <Ionicons name="search-outline" size={21} color={colors.muted} />
+            <TextInput accessibilityLabel="Search current editions" placeholder="Search current editions" placeholderTextColor={colors.muted}
+              value={journalSearch} onChangeText={setJournalSearch} style={styles.searchInput} returnKeyType="search" />
+          </View>
+          {cards(editions)}
+          {!loading && !editions.length && (journalSearch ?
+            <Empty title="No matching editions" text="Try a different term or search the archive." action="Clear search" onPress={() => setJournalSearch('')} /> :
+            <Empty title="No current editions" text="Refresh to see the latest published insights." action="Refresh" onPress={() => void refresh()} />)}
+        </>}
+        {moreSection === 'practices' && <>{catalogue?.practices.map(entry => <Pressable key={entry.id} accessibilityRole="button" onPress={() => openEntry(entry)} style={styles.practiceCard}><Eyebrow>Our practice</Eyebrow><Text style={styles.cardTitle}>{entry.title}</Text><Text numberOfLines={4} style={styles.paragraph}>{entry.summary}</Text><Text style={styles.exploreLink}>Explore this practice ↗</Text></Pressable>)}{catalogueUnavailable && noCatalogue}</>}
         {moreSection === 'menu' && <>
           <View style={styles.buddyCard}><View style={styles.buddyIcon}><Image source={require('../assets/gullu.png')} style={{ width: 72, height: 72 }} accessible={false} /></View><Text style={styles.sectionTitle}>Meet Gullu.</Text><Text style={styles.paragraph}>Your India Gully buddy. Ask me about a property, compare hotel supplies, or tell me what you’re looking for.</Text><Button label="Chat with Gullu" onPress={() => setPublicWebsite('gullu')} /></View>
           {[{ title: 'Client sign in', detail: 'Sign in or register for your dashboard and shared data rooms.', icon: 'person-circle-outline' as Icon, action: () => setPublicWebsite('client') }, { title: 'Our practices', detail: 'Explore how we can help your business.', icon: 'business-outline' as Icon, action: () => setMoreSection('practices') }, { title: 'Perspectives', detail: 'Read the ideas shaping our world.', icon: 'newspaper-outline' as Icon, action: () => setMoreSection('perspectives') }, { title: 'Careers', detail: 'Explore open roles and apply to join India Gully.', icon: 'briefcase-outline' as Icon, action: () => setPublicWebsite('careers') }, { title: 'Speak with our team', detail: 'Tell us what you have in mind.', icon: 'people-outline' as Icon, action: () => void openWebsite(links.contact) }, { title: 'Privacy and your data', detail: 'Read our privacy notice.', icon: 'shield-checkmark-outline' as Icon, action: () => void openWebsite(links.privacy) }, { title: 'Delete account & data', detail: 'Request account deletion or manage your privacy rights.', icon: 'person-circle-outline' as Icon, action: () => void openWebsite(`${ORIGIN}/account/privacy?request=erasure`) }].map(item => <Pressable key={item.title} accessibilityRole="button" accessibilityLabel={item.title} onPress={item.action} style={styles.menuItem}><Ionicons name={item.icon} size={25} color={colors.gold} /><View style={{ flex: 1 }}><Text style={styles.menuTitle}>{item.title}</Text><Text style={styles.menuDetail}>{item.detail}</Text></View><Ionicons name="chevron-forward" color={colors.muted} size={20} /></Pressable>)}
+          {Platform.OS !== 'web' && <View style={styles.toolbox}>
+            <Eyebrow>Workspace privacy</Eyebrow>
+            <Text style={styles.paragraph}>Require device biometrics when returning to an open client or staff workspace. Your usual sign-in still applies.</Text>
+            <Action label={prefs.lock ? 'Turn off biometric lock' : 'Turn on biometric lock'} disabled={!ready} onPress={toggleLock} />
+          </View>}
           <Pressable accessibilityRole="button" onPress={() => Alert.alert('Clear offline catalogue?', 'Your saved shortlist will stay on this device. The public catalogue will download again when you refresh.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Clear catalogue', onPress: () => { void clearPublicCache().then(() => Alert.alert('Offline catalogue cleared')).catch(() => Alert.alert('Could not clear catalogue', 'Please try again.')); } }])} style={styles.clearLink}><Text style={styles.textActionText}>Clear offline catalogue</Text></Pressable>
           <Text style={styles.about}>India Gully · Version {Platform.OS === 'ios' ? versions.ios : versions.default}{`\n`}Celebrating Desiness.{`\n\n`}Your shortlist stays on this device. Client sign-in, Careers and Staff workspace open inside India Gully. Chat with Gullu or send an enquiry here.</Text>
           <View style={styles.staffAccess}>
@@ -294,12 +424,16 @@ function AppContent() {
     </ScrollView>
     <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>{tabs.map(item => <Pressable key={item.label} onPress={() => changeTab(item.label)} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: tab === item.label }} style={styles.tab}><Ionicons name={tab === item.label ? item.selected : item.icon} size={23} color={tab === item.label ? colors.gold : colors.muted} /><Text style={[styles.tabLabel, tab === item.label && styles.activeTab]}>{item.label}</Text>{item.label === 'Saved' && !!saved.length && <View style={styles.badge}><Text style={styles.badgeText}>{saved.length > 99 ? '99+' : saved.length}</Text></View>}</Pressable>)}</View>
 
-    <Modal visible={!!selected || !!publicWebsite} onRequestClose={() => {
-      if (publicWebsite) { if (workspaceBack.current) workspaceBack.current(); else setPublicWebsite(null); }
+    <Modal visible={!!selected || !!publicWebsite} onDismiss={afterDismiss} onRequestClose={() => {
+      if (publicWebsite || selected?.type === 'perspective') { if (workspaceBack.current) workspaceBack.current(); else if (publicWebsite) setPublicWebsite(null); else setSelected(null); }
       else setSelected(null);
     }} animationType="slide" presentationStyle="fullScreen">
-      {publicWebsite && <SecureWebsite key={publicWebsite === 'public' ? pageUrl : publicWebsite} mode={publicWebsite} publicUrl={pageUrl} backRef={workspaceBack} onClose={() => setPublicWebsite(null)} />}
-      {!publicWebsite && selected && <SafeAreaView style={styles.shell} edges={['top', 'left', 'right', 'bottom']}><View style={styles.detailHeader}><IconButton name="chevron-down" label="Close details" onPress={() => setSelected(null)} /><Text numberOfLines={1} style={styles.detailHeaderTitle}>{labelFor(selected)}</Text><IconButton name="copy-outline" label={`Copy link to ${selected.title}`} onPress={() => { void Clipboard.setStringAsync(selected.href).then(() => Alert.alert('Link copied')).catch(() => Alert.alert('Could not copy link')); }} /><IconButton name={savedKeys.has(entryKey(selected)) ? 'bookmark' : 'bookmark-outline'} label={savedKeys.has(entryKey(selected)) ? 'Remove from shortlist' : 'Save to shortlist'} onPress={() => void toggleSave(selected)} /></View>
+      {publicWebsite && <Guard enabled={prefs.lock && (publicWebsite === 'client' || publicWebsite === 'staff')} close={() => setPublicWebsite(null)}>
+        <SecureWebsite key={publicWebsite === 'public' ? pageUrl : publicWebsite} mode={publicWebsite}
+          publicUrl={publicWebsite === 'gullu' ? selected?.href : pageUrl} backRef={workspaceBack} onClose={() => setPublicWebsite(null)} />
+      </Guard>}
+      {!publicWebsite && selected?.type === 'perspective' && <Reader key={selected.href} entry={selected} close={() => setSelected(null)} backRef={workspaceBack} />}
+      {!publicWebsite && selected && selected.type !== 'perspective' && <SafeAreaView style={styles.shell} edges={['top', 'left', 'right', 'bottom']}><View style={styles.detailHeader}><IconButton name="chevron-down" label="Close details" onPress={() => setSelected(null)} /><Text numberOfLines={1} style={styles.detailHeaderTitle}>{labelFor(selected)}</Text>{publicPath(selected.href) && <IconButton name="share-outline" label={'Share ' + selected.title} onPress={() => void shareEntry(selected)} />}<IconButton name="copy-outline" label={`Copy link to ${selected.title}`} onPress={() => { void Clipboard.setStringAsync(selected.href).then(() => Alert.alert('Link copied')).catch(() => Alert.alert('Could not copy link')); }} /><IconButton name={savedKeys.has(entryKey(selected)) ? 'bookmark' : 'bookmark-outline'} label={savedKeys.has(entryKey(selected)) ? 'Remove from shortlist' : 'Save to shortlist'} onPress={() => void toggleSave(selected)} /></View>
         <ScrollView contentContainerStyle={styles.detailContent}><Photo uri={selected.image} alt={selected.image_alt || selected.title} style={styles.detailPhoto} fit={selected.type === 'product' ? 'contain' : 'cover'} /><View style={styles.detailBody}>
           <Eyebrow>{labelFor(selected)}</Eyebrow>{selected.type==='listing'&&!!selected.listing_status_text&&<Text style={styles.listingStatus}>{selected.listing_status_text}</Text>}<Text accessibilityRole="header" style={styles.detailTitle}>{selected.title}</Text>{!!selected.city && <Text style={styles.location}>{[selected.city, selected.region].filter(Boolean).join(', ')}</Text>}
           {!fresh && <View style={styles.notice}><Text style={styles.noticeText}>Saved public brief · {formatDate(savedDetail?.cached_at || catalogue?.generated_at || '')}. Availability and terms may have changed.</Text></View>}
@@ -309,6 +443,7 @@ function AppContent() {
           {!!selected.tags.length && <View style={styles.tagRow}>{selected.tags.map(tag => <Text key={tag} style={styles.tag}>{tag}</Text>)}</View>}
           {selected.body_truncated && <Text style={styles.footnote}>This is an excerpt. Open the full website brief for complete published information.</Text>}
           {(selected.type === 'listing' || selected.type === 'product') && <Text style={styles.footnote}>Please confirm current availability, specifications and terms with our team before making a decision.</Text>}
+          <DetailTools entry={selected} quote={() => addToQuote(selected)} compare={() => compare(selected)} chat={() => setPublicWebsite('gullu')} />
           <Button label="Read full brief" secondary icon="document-text-outline" onPress={() => void openWebsite(selected.href)} />
         </View></ScrollView>
         <View style={styles.detailFooter}><Button label={selected.type === 'product' ? 'Enquire about this product' : selected.type === 'listing' ? selected.listing_is_available ? 'Discuss this opportunity' : 'Explore available alternatives' : 'Speak with our team'} icon="chatbubble-outline" onPress={() => void openWebsite(enquiryUrl(selected, links.contact))} /></View>
@@ -320,6 +455,8 @@ function AppContent() {
 export default function App() { return <SafeAreaProvider><AppContent /></SafeAreaProvider>; }
 
 const styles = StyleSheet.create({
+  toolbox: { backgroundColor: colors.white, borderColor: colors.border, borderWidth: 1, padding: 14, marginVertical: 14, gap: 12, borderRadius: 5 },
+  toolRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
   listingStatus:{color:colors.ink,backgroundColor:colors.pale,paddingHorizontal:10,paddingVertical:7,marginTop:8,marginBottom:4,alignSelf:'flex-start',fontSize:13,fontWeight:'600'},
   shell: { flex: 1, backgroundColor: colors.paper }, header: { minHeight: 76, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, headerLogo: { width: 132, height: 40, flexShrink: 1 }, headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 }, gulluButton: { justifyContent: 'center', alignItems: 'center', flexDirection: 'row', gap: 3, minHeight: 44, paddingHorizontal: 8, backgroundColor: colors.pale, borderRadius: 24 }, gulluText: { fontSize: 12, fontWeight: '600', color: colors.ink }, content: { flex: 1 }, contentInner: { padding: 20, width: '100%', maxWidth: 800, alignSelf: 'center' },
   signInButton: { minHeight: 44, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 22, backgroundColor: colors.ink }, signInText: { color: colors.white, fontSize: 13, fontWeight: '600' },

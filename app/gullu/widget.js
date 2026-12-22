@@ -12,10 +12,10 @@ async function post(payload,onProgress){
   return readGulluResponse(res,onProgress);
 }
 
-export default function Gullu({embedded=false, whatsAppLink=null}){
+export default function Gullu({embedded=false, whatsAppLink=null, suggestion=""}){
   const page=usePathname(),starters=contextualQuestions(page),launcher=useRef(null),first=useRef(null),input=useRef(null),scroll=useRef(null),pending=useRef(null);
   const [open,setOpen]=useState(embedded),[guest,setGuest]=useState(null),[messages,setMessages]=useState([]),
-    [question,setQuestion]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),
+    [question,setQuestion]=useState(embedded?suggestion:""),[busy,setBusy]=useState(false),[error,setError]=useState(""),
     [language,setLanguage]=useState("auto"),[confirm,setConfirm]=useState(false),[receipt,setReceipt]=useState("");
   const [expression,setExpression]=useState("idle"),[restored,setRestored]=useState(false),[hasMore,setHasMore]=useState(false);
   const [progress,setProgress]=useState("");
