@@ -31,6 +31,19 @@ test('product category grouping uses approved CMS categories with complete count
   assert.equal(result.products[0].sku, 'G-1');
   assert.equal(result.categories.find(c => c.id === 'glassware').count, 1);
 });
+test('mobile collection tiles follow publication, preserve editorial order and ignore stale counts', () => {
+  const collections = { collections: [
+    { id: 'glassware', title: 'Glassware', count: 0 },
+    { id: 'lighting', title: 'Lighting', count: 9 },
+  ] };
+  const lamp = { ...record, kind: 'product', public_data: { category: 'lighting' } };
+  const glass = { ...lamp, id: 'glass', slug: 'glass', public_data: { category: 'glassware' } };
+  const tiles = records => mobileCatalogue({ records, collections }).categories.map(c => [c.title, c.count]);
+  assert.deepEqual(tiles([]), []);
+  assert.deepEqual(tiles([lamp, { ...glass, status: 'draft' }]), [['Lighting', 1]]);
+  assert.deepEqual(tiles([lamp, glass]), [['Glassware', 1], ['Lighting', 1]]);
+  assert.deepEqual(tiles([glass]), [['Glassware', 1]]);
+});
 test('native launch uses the same publication window and excludes admin settings', () => {
   const residences = { ...residencesDefaults, enabled: true, startsAt: '2032-01-01T00:00:00Z', endsAt: '2032-02-01T00:00:00Z', image: '/images/library/approved.jpg', imageAlt: 'Approved project view' };
   assert.equal(mobileCatalogue({ residences, now: Date.parse('2031-12-31T23:59:59Z') }).residences, null);
