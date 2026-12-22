@@ -1,5 +1,7 @@
 # India Gully store submission copy
 
+The [1.1.0 candidate](release-1.1.0.md) contains the proposed listing, release notes and device checks for both stores. The records below describe earlier builds.
+
 Current Android outcome: **1.0.2 (4) is available to internal testers**. Google Play published release 3, **1.0.2 (4) - Sign in and Careers**, at **03:56 IST on 27 November 2026** and shows **Not reviewed**. The updated description and eight new native screenshots are saved in the Play listing draft, ordered Home, client sign-in, Careers, Explore, property detail, product detail, HORECA and staff sign-in. See the [Careers and sign-in release record](../../docs/careers-release-2026-11-27.md) for verified source/build and native QA evidence. The existing [internal tester invitation](https://play.google.com/apps/internaltest/4700795783250438794) is unchanged; installation of this update on the owner's device has not been verified. Internal testing is not a public production release or store-review approval.
 
 Released Android update 1.0.2 (4): a persistent header **Sign in** button plus Home and More entries open client sign-in and registration inside the app. Staff workspace remains separate at the bottom of More. Careers opens the live public vacancy/application service within the app. The shared changes also passed the iOS simulator build and native Home capture; Apple organisation enrolment **AKA28L843M** remains **Pending**, so no iOS TestFlight or App Store release is claimed.

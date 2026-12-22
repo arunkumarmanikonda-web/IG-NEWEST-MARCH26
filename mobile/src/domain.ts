@@ -75,7 +75,7 @@ export function parseEntry(value: unknown, type: EntryType): Entry | null {
   const listing_status=text(v.listing_status,40), listing_archived=v.listing_archived===true;
   const listing_is_available=type!=='listing'||(v.listing_is_available!==false&&!listing_archived&&(!listing_status||listing_status==='available'));
   return {
-    id, type, listing_status, listing_status_text:text(v.listing_status_text,120), listing_is_available, listing_archived, listing_archive_until:date(v.listing_archive_until), kind: type === 'listing' ? kind : undefined, title, summary: text(v.summary || v.intro, 1500), body: text(v.body || v.intro, 12000), href,
+    id, type, listing_status, listing_status_text:text(v.listing_status_text,120), listing_is_available, listing_archived, listing_archive_until:date(v.listing_archive_until), kind: type === 'listing' ? kind : undefined, title, summary: text(v.summary || v.intro, 1500), body: type === 'perspective' ? '' : text(v.body || v.intro, 12000), href,
     image: canonicalUrl(v.image, true), image_alt: text(v.image_alt, 250), tags: items(v.tags).map(t => text(t, 100)).filter(Boolean).slice(0, 30),
     city: text(v.city), region: text(v.region), asset_class: text(v.asset_class), transaction_type: text(v.transaction_type), price_label: text(v.price_label),
     area: text(v.area), area_unit: text(v.area_unit), keys: text(v.keys), category: text(v.category), sku: text(v.sku), brand: text(v.brand),
